@@ -15,8 +15,14 @@ class RamalanDatasetBuilder
      *
      * @return array<int, array{periode: string, unit_id: string, barang_id: string, qty: float}>
      */
-    public static function build(): array
+    public static function build(?string $maxPeriod = null): array
     {
+        $cutoff = $maxPeriod ?? config('services.forecast.periode_akhir');
+        if (empty($cutoff) || !preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $cutoff)) {
+            // Jika kosong: kirim data sampai bulan sebelum bulan berjalan (bulan berjalan tidak lengkap)
+            $cutoff = now('Asia/Jakarta')->subMonth()->format('Y-m');
+        }
+
         $details = DB::table('request_details')
             ->join('requests', 'request_details.request_id', '=', 'requests.id')
             ->leftJoin('users', 'requests.pemohon_id', '=', 'users.id')
@@ -62,6 +68,11 @@ class RamalanDatasetBuilder
             // Unit selalu diambil dari requests.unit_id / users.unit_id
             $unitId = trim((string)($d->req_unit_id ?: $d->user_unit_id));
             if (empty($unitId)) {
+                continue;
+            }
+
+            // Batasi data latih hanya sampai periode cutoff akhir
+            if (!empty($cutoff) && $p > $cutoff) {
                 continue;
             }
 

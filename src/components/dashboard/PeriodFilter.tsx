@@ -13,7 +13,7 @@ export interface PeriodFilterValues {
   endYear: string;
 }
 
-export interface PeriodFilterProps {
+interface PeriodFilterProps {
   mode?: ("date" | "month") | undefined;
   startDate?: string | undefined;
   endDate?: string | undefined;

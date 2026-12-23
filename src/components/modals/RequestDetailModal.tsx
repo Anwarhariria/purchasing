@@ -10,7 +10,13 @@ import {
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { DeadlineTag } from "@/components/common/DeadlineTag";
-import { SIKLUS_TAHAPAN_A, SIKLUS_TAHAPAN_B, isPemohon, isKoordinator } from "@/types/procurement";
+import {
+  SIKLUS_TAHAPAN_A,
+  SIKLUS_TAHAPAN_B,
+  isPemohon,
+  isKoordinator,
+  isKeuangan,
+} from "@/types/procurement";
 import { money, formatUnitLabel } from "@/lib/utils";
 import { exportBkkPdf, isBkkPrintable } from "@/lib/export/bkk-pdf-export";
 import type { Role, Status, RequestItem, RequestDetail, User } from "@/types/procurement";
@@ -70,22 +76,39 @@ export const RequestDetailModal: React.FC<RequestDetailModalProps> = ({
 
   const isKoorEditing = isKoordinator(role) && activeRequest.status === "DIAJUKAN";
   const isKaprodiEditing = role === "Kaprodi" && activeRequest.status === "DIVERIFIKASI_KOORD";
-  const canEditQtyOnly = isKoorEditing || isKaprodiEditing;
+  // Pemohon boleh merevisi rincian setelah ditolak; Koordinator Lab boleh menyesuaikan setelah ditolak Kaprodi
+  // (sesuai aturan backend ProcurementRequestPolicy::update)
+  const isRejected =
+    activeRequest.status === "DITOLAK_KOORD" || activeRequest.status === "DITOLAK_KAPRODI";
+  const isPemohonRevising =
+    isPemohon(role) &&
+    isRejected &&
+    (!currentUser || activeRequest.applicant === currentUser.name);
+  const isKoorRevising =
+    role === "Koordinator Lab" &&
+    activeRequest.alur !== "B" &&
+    activeRequest.status === "DITOLAK_KAPRODI";
+  const canEditQtyOnly = isKoorEditing || isKaprodiEditing || isPemohonRevising || isKoorRevising;
+  // Saat Keuangan sedang memutuskan pencairan, tombol Cetak BKK sudah ada di panel keputusan
+  const isKeuanganDeciding =
+    isKeuangan(role) &&
+    ((activeRequest.alur !== "B" && activeRequest.status === "DISETUJUI_KAPRODI") ||
+      (activeRequest.alur === "B" && activeRequest.status === "DIVERIFIKASI_KOORD"));
 
   return (
     <>
       <Dialog open={Boolean(activeRequest)} onOpenChange={(open) => !open && onClose()}>
-        <DialogContent className="max-h-[92vh] w-[95vw] sm:max-w-2xl overflow-y-auto rounded-xl border-border p-0 shadow-2xl">
-          <DialogHeader className="border-b border-border bg-surface px-4 sm:px-6 py-4 sm:py-5 text-left">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
+        <DialogContent className="max-h-[92vh] w-[95vw] sm:max-w-2xl rounded-xl border-border p-0 shadow-2xl">
+          <DialogHeader className="border-b border-border bg-surface px-4 sm:px-6 py-4 sm:py-5 pr-14 sm:pr-14 text-left">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="font-mono text-xs font-extrabold text-primary">
                   {activeRequest.id}
                 </span>
                 <StatusBadge status={activeRequest.status} />
                 <DeadlineTag r={activeRequest} />
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex shrink-0 items-center gap-2">
                 <Button
                   variant="outline"
                   size="sm"
@@ -346,9 +369,9 @@ export const RequestDetailModal: React.FC<RequestDetailModalProps> = ({
                 </p>
                 {isPemohon(role) && (
                   <p className="mt-2 text-[11px] text-muted-foreground border-t border-red-200 dark:border-red-900/50 pt-2">
-                    💡 Silakan perbaiki kuantitas atau kebutuhan bahan sesuai alasan di atas, lalu
-                    gunakan tombol <strong>"Ajukan Ulang"</strong> pada baris pengajuan di tabel
-                    utama.
+                    💡 Silakan ubah jumlah atau tambah/hapus bahan pada tabel rincian di atas sesuai
+                    alasan penolakan, lalu tekan <strong>"Ajukan Ulang Pengajuan"</strong> di bagian
+                    bawah. Perubahan akan otomatis disimpan saat diajukan ulang.
                   </p>
                 )}
               </div>
@@ -381,8 +404,8 @@ export const RequestDetailModal: React.FC<RequestDetailModalProps> = ({
               <p className="text-xs text-muted-foreground">
                 Unduh dokumen resmi PR dan lembar laporan belanja:
               </p>
-              <div className="flex flex-wrap gap-2 w-full sm:w-auto">
-                {isBkkPrintable(activeRequest.status) && (
+              <div className="flex flex-wrap sm:flex-nowrap gap-2 w-full sm:w-auto shrink-0">
+                {isBkkPrintable(activeRequest.status) && !isKeuanganDeciding && (
                   <Button
                     variant="outline"
                     onClick={() => exportBkkPdf(activeRequest)}

@@ -60,6 +60,7 @@ const DEFAULT_OFFICIAL_UNITS: OfficialUnit[] = [
     category: "Sekretariat Pascasarjana",
   },
   { id: "SEKR-D3", name: "Sekretariat D3 Perhotelan", category: "Sekretariat Vokasi" },
+  { id: "SEKR-D1", name: "Sekretariat D1 Perhotelan", category: "Sekretariat Vokasi" },
   { id: "LSP", name: "Lembaga Sertifikasi Profesi", category: "Lembaga Khusus" },
 ];
 
@@ -106,15 +107,18 @@ export function AlurBForecastingView({
 
   // Map user department ke unit slug
   const userUnitSlug = useMemo(() => {
+    // Utamakan unit_id resmi milik akun (sama dengan yang dipakai backend)
+    if (currentUser?.unit_id) return currentUser.unit_id;
     if (!currentUser?.department) return "ALL";
     const dept = currentUser.department.toUpperCase();
     if (dept.includes("PMB") || dept.includes("PENERIMAAN")) return "PMB";
     if (dept.includes("PERPUS")) return "PERPUS";
     if (dept.includes("S1")) return "SEKR-S1";
     if (dept.includes("S2")) return "SEKR-S2";
-    if (dept.includes("D3") || dept.includes("PERHOTELAN")) return "SEKR-D3";
+    if (dept.includes("D3")) return "SEKR-D3";
+    if (dept.includes("D1")) return "SEKR-D1";
     if (dept.includes("LSP")) return "LSP";
-    return "PMB";
+    return "ALL";
   }, [currentUser]);
 
   const defaultUnit = useMemo(() => {

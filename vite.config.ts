@@ -21,7 +21,7 @@ export default defineConfig(({ command }) => ({
     }),
     command === "build" &&
       nitro({
-        defaultPreset: process.env["NITRO_PRESET"] || "netlify",
+        defaultPreset: (process.env["NITRO_PRESET"] as any) || "netlify",
       }),
     viteReact(),
   ].filter(Boolean),

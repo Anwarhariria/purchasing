@@ -102,7 +102,8 @@ def train_forecast_model(
             (unique_periods[:-4], unique_periods[-4:-1], 2),
             (unique_periods[:-3], unique_periods[-3:], 3),
         ]
-        main_train_df = features_df[features_df["periode"].isin(unique_periods[:-3])].copy()
+        # Mencegah kebocoran data uji ke tahap tuning: hanya memakai periode sebelum jendela uji pertama ([:-5])
+        main_train_df = features_df[features_df["periode"].isin(unique_periods[:-5])].copy()
     elif len(unique_periods) >= 3:
         rolling_specs = [
             (unique_periods[:-1], unique_periods[-1:], 1),

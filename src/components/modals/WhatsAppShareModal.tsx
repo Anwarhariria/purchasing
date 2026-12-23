@@ -52,7 +52,7 @@ export const WhatsAppShareModal: React.FC<WhatsAppShareModalProps> = ({
 
   const defaultKaprodiPhone = kaprodiUser?.phone || "081289234567";
   const kaprodiName = kaprodiUser?.name || "Dr. Maria Kusuma (Kaprodi Perhotelan)";
-  const kaprodiDept = kaprodiUser?.department || "Program Studi D3 Perhotelan";
+  const kaprodiDept = kaprodiUser?.department || "Program Studi";
 
   const [targetPhone, setTargetPhone] = useState(defaultKaprodiPhone);
   const [isEditingPhone, setIsEditingPhone] = useState(false);
@@ -183,21 +183,21 @@ export const WhatsAppShareModal: React.FC<WhatsAppShareModalProps> = ({
 
             {/* Tampilan Nomor Telepon */}
             {!isEditingPhone ? (
-              <div className="flex items-center justify-between bg-white dark:bg-slate-900 px-3 py-2 rounded-lg border border-emerald-200 dark:border-emerald-800/80">
+              <div className="flex items-center justify-between bg-white px-3 py-2 rounded-lg border border-emerald-200">
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-muted-foreground font-medium">
                     Nomor WhatsApp Kaprodi:
                   </span>
-                  <span className="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800">
+                  <span className="text-xs font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
                     {targetPhone}
                   </span>
                 </div>
-                <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">
+                <span className="text-[10px] text-emerald-600 font-medium">
                   ✓ Otomatis dari Database
                 </span>
               </div>
             ) : (
-              <div className="bg-white dark:bg-slate-900 p-2.5 rounded-lg border border-emerald-200 dark:border-emerald-800 space-y-1.5">
+              <div className="bg-white p-2.5 rounded-lg border border-emerald-200 space-y-1.5">
                 <label className="text-[11px] font-bold text-foreground block">
                   Ubah Nomor WhatsApp Penerima:
                 </label>
@@ -251,18 +251,18 @@ export const WhatsAppShareModal: React.FC<WhatsAppShareModalProps> = ({
             </div>
 
             {/* Balon Chat Bergaya WhatsApp */}
-            <div className="rounded-xl border border-emerald-200 dark:border-emerald-900 bg-[#EFEAE2] dark:bg-slate-950 p-3 shadow-inner">
-              <div className="rounded-lg bg-[#DCF8C6] dark:bg-emerald-950/80 p-3.5 text-xs text-slate-800 dark:text-slate-100 space-y-2 shadow-xs font-sans leading-relaxed">
-                <p className="font-bold text-emerald-900 dark:text-emerald-200">
+            <div className="rounded-xl border border-emerald-200 bg-[#EFEAE2] p-3 shadow-inner">
+              <div className="rounded-lg bg-[#DCF8C6] p-3.5 text-xs text-slate-800 space-y-2 shadow-xs font-sans leading-relaxed">
+                <p className="font-bold text-emerald-900">
                   SPAKE - SISTEM PENGADAAN KAMPUS ASAINDO
                 </p>
-                <p>Yth. Bapak/Ibu Kaprodi D3 Perhotelan,</p>
+                <p>Yth. Bapak/Ibu Kaprodi ({kaprodiDept}),</p>
                 <p className="text-[11px]">
                   Koordinator Lab Kitchen telah memverifikasi permohonan bahan praktik memasak
                   berikut:
                 </p>
 
-                <div className="bg-white/70 dark:bg-slate-900/60 p-2.5 rounded border border-emerald-300/60 dark:border-emerald-800 text-[11px] space-y-0.5 font-mono">
+                <div className="bg-white/90 p-2.5 rounded border border-emerald-300/60 text-[11px] space-y-0.5 font-mono text-slate-900">
                   <p>
                     <strong>ID:</strong> {activeRequest.id}
                   </p>
@@ -286,11 +286,11 @@ export const WhatsAppShareModal: React.FC<WhatsAppShareModalProps> = ({
                 </div>
 
                 <div className="pt-1.5 space-y-1.5">
-                  <div className="p-2 rounded bg-blue-100/90 dark:bg-blue-900/50 border border-blue-300 dark:border-blue-800 text-[11px]">
-                    <span className="font-bold text-blue-900 dark:text-blue-200 block">
+                  <div className="p-2 rounded bg-blue-100/90 border border-blue-300 text-[11px]">
+                    <span className="font-bold text-blue-900 block">
                       🔗 TAUTAN DETAIL PENGAJUAN (LOGIN DIPERLUKAN):
                     </span>
-                    <span className="text-[10px] text-blue-700 dark:text-blue-300 underline break-all font-mono">
+                    <span className="text-[10px] text-blue-700 underline break-all font-mono">
                       {detailUrl}
                     </span>
                   </div>

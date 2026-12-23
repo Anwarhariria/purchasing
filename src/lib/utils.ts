@@ -7,7 +7,7 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 /** Jumlah milidetik dalam 1 hari */
-export const MS_PER_DAY = 86_400_000;
+const MS_PER_DAY = 86_400_000;
 
 /** Mengembalikan string tanggal format YYYY-MM-DD berdasarkan waktu lokal */
 export function localDateInput(offsetDays = 0): string {
@@ -63,7 +63,7 @@ export const MONTH_NAMES: { value: string; label: string }[] = [
   { value: "12", label: "Desember" },
 ];
 
-export const MONTH_MAP: Record<string, number> = {
+const MONTH_MAP: Record<string, number> = {
   jan: 1,
   januari: 1,
   january: 1,
@@ -103,7 +103,7 @@ export const MONTH_MAP: Record<string, number> = {
   december: 12,
 };
 
-export interface ParsedRequestDate {
+interface ParsedRequestDate {
   year: number;
   month: number;
   day: number;
@@ -179,66 +179,13 @@ export function parseRequestDate(dateStr?: string): ParsedRequestDate | null {
   return null;
 }
 
-/**
- * Kompresi gambar sisi klien sebelum konversi ke Base64 (menggunakan Canvas API)
- * Target: max dimension 1280px, quality 0.7 JPEG, ukuran target < 800 KB
- */
-export async function compressImageToDataUrl(
-  file: File,
-  maxDimension = 1280,
-  quality = 0.7,
-): Promise<string> {
-  return new Promise((resolve, reject) => {
-    if (!file.type.startsWith("image/")) {
-      return reject(new Error("File yang diunggah harus berupa gambar (JPEG/PNG/WebP)."));
-    }
-
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error("Gagal membaca file foto bon."));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error("Gagal merender gambar untuk kompresi."));
-      img.onload = () => {
-        let { width, height } = img;
-
-        if (width > maxDimension || height > maxDimension) {
-          if (width > height) {
-            height = Math.round((height * maxDimension) / width);
-            width = maxDimension;
-          } else {
-            width = Math.round((width * maxDimension) / height);
-            height = maxDimension;
-          }
-        }
-
-        const canvas = document.createElement("canvas");
-        canvas.width = width;
-        canvas.height = height;
-
-        const ctx = canvas.getContext("2d");
-        if (!ctx) {
-          return resolve(reader.result as string);
-        }
-
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = "high";
-        ctx.drawImage(img, 0, 0, width, height);
-
-        const compressedDataUrl = canvas.toDataURL("image/jpeg", quality);
-        resolve(compressedDataUrl);
-      };
-      img.src = reader.result as string;
-    };
-    reader.readAsDataURL(file);
-  });
-}
-
-export const SRS_UNITS: Record<string, { nama: string; kode: string }> = {
+const SRS_UNITS: Record<string, { nama: string; kode: string }> = {
   PMB: { nama: "Penerimaan Mahasiswa Baru", kode: "PMB" },
   PERPUS: { nama: "Perpustakaan", kode: "PERPUS" },
   "SEKR-S1": { nama: "Sekretariat S1 Terapan Perhotelan", kode: "SEKR-S1" },
   "SEKR-S2": { nama: "Sekretariat S2 Terapan Pariwisata", kode: "SEKR-S2" },
   "SEKR-D3": { nama: "Sekretariat D3 Perhotelan", kode: "SEKR-D3" },
+  "SEKR-D1": { nama: "Sekretariat D1 Perhotelan", kode: "SEKR-D1" },
   LSP: { nama: "Lembaga Sertifikasi Profesi", kode: "LSP" },
 };
 

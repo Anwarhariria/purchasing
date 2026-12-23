@@ -107,11 +107,17 @@ export const RequestsTableView: React.FC<RequestsTableViewProps> = ({
                 ? "Antrean Validasi Kurikulum Praktik"
                 : "Pengajuan Bahan Praktik Mahasiswa")}
             {isKeuangan(role) &&
-              (section === "Pencairan Dana"
-                ? "Antrean Pencairan / Transfer Dana ke Asdos"
-                : section === "Verifikasi Laporan Belanja"
-                  ? "Verifikasi Laporan Belanja & Bon Asdos"
-                  : "Daftar Pengadaan Bahan Lab")}
+              (workflow === "B"
+                ? section === "Alokasi & Penugasan Belanja"
+                  ? "Antrean Alokasi Dana Belanja Unit Kerja"
+                  : section === "Rekonsiliasi Bon & Serah Terima"
+                    ? "Rekonsiliasi Bon & Serah Terima Barang Unit"
+                    : "Daftar Pengadaan Logistik Unit Kerja"
+                : section === "Pencairan Dana"
+                  ? "Antrean Pencairan / Transfer Dana ke Asdos"
+                  : section === "Verifikasi Laporan Belanja"
+                    ? "Verifikasi Laporan Belanja & Bon Asdos"
+                    : "Daftar Pengadaan Bahan Lab")}
             {role === "Super Admin" && "Master Permohonan Pengadaan Terpadu"}
           </h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
@@ -184,25 +190,24 @@ export const RequestsTableView: React.FC<RequestsTableViewProps> = ({
             Geser ke samping <ArrowRight className="size-3" />
           </span>
         </div>
-        <table className="w-full min-w-[780px] text-left">
+        <table className="w-full min-w-[1100px] table-fixed text-left">
           <thead className="bg-surface text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
             <tr>
-              <th className="px-5 py-3.5">Kode Pengajuan</th>
+              <th className="px-5 py-3.5 w-40">Kode Pengajuan</th>
               <th className="px-5 py-3.5">
                 {workflow === "B" ? "Kebutuhan Barang & Unit Kerja" : "Menu Praktik & Matakuliah"}
               </th>
-              <th className="px-5 py-3.5">Tenggat Waktu</th>
-              <th className="px-5 py-3.5">Estimasi Biaya</th>
-              <th className="px-5 py-3.5 text-center">Status</th>
-              <th className="px-5 py-3.5 text-right">Aksi</th>
+              <th className="px-5 py-3.5 w-36">Tenggat Waktu</th>
+              <th className="px-5 py-3.5 w-40">Estimasi Biaya</th>
+              <th className="px-5 py-3.5 w-44 text-center">Status</th>
+              <th className="px-5 py-3.5 w-[260px] text-right">Aksi</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
-            {displayedRequests.map((r, idx) => (
+            {displayedRequests.map((r) => (
               <tr
                 key={r.id}
-                className="animate-row-enter transition-colors hover:bg-surface/70"
-                style={{ animationDelay: `${idx * 25}ms` }}
+                className="transition-colors hover:bg-surface/70"
               >
                 {/* Kode PR */}
                 <td className="whitespace-nowrap px-5 py-4">
@@ -314,8 +319,8 @@ export const RequestsTableView: React.FC<RequestsTableViewProps> = ({
                 </td>
 
                 {/* Aksi Berdasarkan Peran */}
-                <td className="px-5 py-4 text-right whitespace-nowrap">
-                  <div className="flex items-center justify-end gap-1.5">
+                <td className="px-5 py-4 text-right">
+                  <div className="flex flex-wrap items-center justify-end gap-1.5">
                     {/* Aksi Koordinator: Cek Bahan & Edit Qty (Alur A & B) */}
                     {isKoordinator(role) && r.status === "DIAJUKAN" && (
                       <Button

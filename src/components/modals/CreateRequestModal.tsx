@@ -201,7 +201,7 @@ export const CreateRequestModal: React.FC<CreateRequestModalProps> = ({
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label className="text-xs font-bold text-foreground">
-                    Tanggal Dibutuhkan <span className="text-red-500">*</span>
+                    Tanggal Dibutuhkan
                   </label>
                   <Input
                     type="date"
@@ -218,7 +218,7 @@ export const CreateRequestModal: React.FC<CreateRequestModalProps> = ({
 
                 <div>
                   <label className="text-xs font-bold text-foreground">
-                    Keperluan / Tujuan Pengadaan <span className="text-red-500">*</span>
+                    Keperluan / Tujuan Pengadaan
                   </label>
                   <Input
                     name="purpose"
@@ -270,10 +270,10 @@ export const CreateRequestModal: React.FC<CreateRequestModalProps> = ({
                   {newDetails.map((item, idx) => (
                     <div
                       key={item.id}
-                      className="rounded-lg border border-slate-200 bg-white p-3 space-y-2 shadow-2xs dark:border-slate-800 dark:bg-slate-900"
+                      className="rounded-lg border border-slate-200 bg-white p-3 space-y-2 shadow-2xs"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[10px] font-black uppercase text-blue-600 dark:text-blue-400">
+                        <span className="text-[10px] font-black uppercase text-blue-600">
                           Barang #{idx + 1}
                         </span>
                         {newDetails.length > 1 && (
@@ -293,7 +293,7 @@ export const CreateRequestModal: React.FC<CreateRequestModalProps> = ({
                       <div className="grid gap-2.5 sm:grid-cols-12">
                         <div className="sm:col-span-5">
                           <label className="text-[10px] font-bold text-foreground block mb-1">
-                            Pilih Barang dari Katalog <span className="text-red-500">*</span>
+                            Pilih Barang dari Katalog
                           </label>
                           <KatalogSearch
                             items={katalogList}
@@ -337,7 +337,7 @@ export const CreateRequestModal: React.FC<CreateRequestModalProps> = ({
 
                         <div className="sm:col-span-2">
                           <label className="text-[10px] font-bold text-foreground block mb-1">
-                            Jumlah (Qty) <span className="text-red-500">*</span>
+                            Jumlah (Qty)
                           </label>
                           <Input
                             type="number"
@@ -357,7 +357,7 @@ export const CreateRequestModal: React.FC<CreateRequestModalProps> = ({
 
                         <div className="sm:col-span-2">
                           <label className="text-[10px] font-bold text-foreground block mb-1">
-                            Satuan <span className="text-red-500">*</span>
+                            Satuan
                           </label>
                           <Input
                             type="text"
@@ -389,7 +389,7 @@ export const CreateRequestModal: React.FC<CreateRequestModalProps> = ({
                           return (
                             <div className="sm:col-span-3">
                               <label className="text-[10px] font-bold text-foreground block mb-1">
-                                Harga Satuan (Rp) <span className="text-red-500">*</span>
+                                Harga Satuan (Rp)
                               </label>
                               <Input
                                 type="number"

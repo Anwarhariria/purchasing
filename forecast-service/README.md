@@ -80,7 +80,7 @@ uvicorn app.main:app --host 0.0.0.0 --port 8001 --reload
 ## 4. Spesifikasi Endpoint
 
 Seluruh endpoint (kecuali `/health`) mewajibkan header:
-`X-Internal-Token: spake-forecast-internal-secret-key-2026`
+`X-Internal-Token: <isi-token-acak-anda>`
 
 ### 1. `GET /health`
 Mengecek status kesehatan service dan versi model aktif terakhir.

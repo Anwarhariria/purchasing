@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MetricCard } from "@/components/common/MetricCard";
+import { ConfirmModal } from "@/components/modals/ConfirmModal";
 import {
   PackageCheck,
   Package,
@@ -33,6 +34,7 @@ export function InventoryStockView({
   onDeleteStock,
 }: InventoryStockViewProps) {
   const [stockSearchQuery, setStockSearchQuery] = useState("");
+  const [pendingDeleteStock, setPendingDeleteStock] = useState<string | null>(null);
   const [stockFilterStatus, setStockFilterStatus] = useState<
     "Semua" | "Tersedia" | "Menipis" | "Habis"
   >("Semua");
@@ -169,8 +171,7 @@ export function InventoryStockView({
               {items.map((item, idx) => (
                 <div
                   key={item.name}
-                  className="animate-row-enter rounded-lg border border-border bg-surface p-3 space-y-2.5 shadow-2xs"
-                  style={{ animationDelay: `${idx * 20}ms` }}
+                  className="rounded-lg border border-border bg-surface p-3 space-y-2.5 shadow-2xs"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -241,7 +242,7 @@ export function InventoryStockView({
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => onDeleteStock(item.name)}
+                        onClick={() => setPendingDeleteStock(item.name)}
                         className="size-7 p-0 text-[#0f172a] hover:text-black hover:bg-slate-100 cursor-pointer"
                       >
                         <Trash2 className="size-3.5" />
@@ -254,24 +255,23 @@ export function InventoryStockView({
 
             {/* Desktop Table View (sm+) */}
             <div className="animate-slide-up-fade stagger-5 mt-4 hidden sm:block overflow-x-auto rounded-lg border border-border">
-              <table className="w-full min-w-[700px] text-left text-xs">
+              <table className="w-full min-w-[1020px] table-fixed text-left text-xs">
                 <thead className="bg-surface text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                   <tr>
                     <th className="px-4 py-3 w-12 text-center">No</th>
                     <th className="px-4 py-3">Nama Bahan Masakan Lab</th>
-                    <th className="px-4 py-3 text-right">Jumlah Stok</th>
-                    <th className="px-4 py-3">Satuan</th>
-                    <th className="px-4 py-3 text-center">Status Ketersediaan</th>
-                    <th className="px-4 py-3 text-center">Penyesuaian Cepat</th>
-                    <th className="px-4 py-3 text-right">Tindakan Asdos</th>
+                    <th className="px-4 py-3 w-28 text-right">Jumlah Stok</th>
+                    <th className="px-4 py-3 w-20">Satuan</th>
+                    <th className="px-4 py-3 w-40 text-center">Status Ketersediaan</th>
+                    <th className="px-4 py-3 w-40 text-center">Penyesuaian Cepat</th>
+                    <th className="px-4 py-3 w-[190px] text-right">Tindakan Asdos</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {items.map((item, idx) => (
                     <tr
                       key={item.name}
-                      className="animate-row-enter hover:bg-surface/60 transition-colors"
-                      style={{ animationDelay: `${idx * 20}ms` }}
+                      className="hover:bg-surface/60 transition-colors"
                     >
                       <td className="px-4 py-3 text-center font-bold text-muted-foreground">
                         {idx + 1}
@@ -346,7 +346,7 @@ export function InventoryStockView({
                         </div>
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
+                        <div className="flex flex-wrap items-center justify-end gap-1.5">
                           <Button
                             variant="outline"
                             size="sm"
@@ -365,7 +365,7 @@ export function InventoryStockView({
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => onDeleteStock(item.name)}
+                            onClick={() => setPendingDeleteStock(item.name)}
                             className="h-7 text-xs gap-1 font-semibold text-[#0f172a] hover:bg-slate-100 hover:text-black border-slate-300 cursor-pointer"
                           >
                             <Trash2 className="size-3" /> Hapus
@@ -380,6 +380,23 @@ export function InventoryStockView({
           </>
         )}
       </div>
+
+      {/* MODAL KONFIRMASI HAPUS STOK BAHAN */}
+      <ConfirmModal
+        open={Boolean(pendingDeleteStock)}
+        onOpenChange={(open) => !open && setPendingDeleteStock(null)}
+        title="Hapus Bahan dari Inventaris?"
+        description={`Apakah Anda yakin ingin menghapus data bahan "${pendingDeleteStock}" dari inventaris laboratorium? Data stok bahan ini tidak akan muncul lagi di daftar.`}
+        confirmText="Ya, Hapus Bahan"
+        cancelText="Batal"
+        variant="danger"
+        onConfirm={() => {
+          if (pendingDeleteStock) {
+            onDeleteStock(pendingDeleteStock);
+            setPendingDeleteStock(null);
+          }
+        }}
+      />
     </div>
   );
 }

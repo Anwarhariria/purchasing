@@ -5,8 +5,6 @@ import { SpakeApi } from "@/lib/api-client";
 
 // Data & Types
 import {
-  type Role,
-  type Status,
   type RequestItem,
   type RequestDetail,
   isPemohon,
@@ -71,8 +69,6 @@ export const Route = createFileRoute("/")({
   }),
   component: Dashboard,
 });
-
-export type { Role, Status };
 
 function Dashboard() {
   function notify(msg: string) {
@@ -185,7 +181,7 @@ function Dashboard() {
 
   // State Cascading Dropdown Pengajuan
   const [selectedProdi, setSelectedProdi] = useState<string>(
-    curriculum[0]?.prodiName || "D3 Perhotelan",
+    curriculum[0]?.prodiName || "",
   );
   const [selectedSemester, setSelectedSemester] = useState<number>(1);
   const [selectedCourse, setSelectedCourse] = useState<string>(
@@ -442,6 +438,40 @@ function Dashboard() {
     }
   }
 
+  // BUG-21: Sinkronkan pilihan kurikulum saat /api/curriculums selesai dimuat
+  // agar Mata Kuliah Praktik tidak kosong bila modal dibuka sebelum fetch selesai.
+  useEffect(() => {
+    if (curriculum.length === 0) return;
+
+    const prodiValid = curriculum.some((p) => p.prodiName === selectedProdi);
+    if (selectedProdi && prodiValid) return;
+
+    const firstProdi = curriculum[0];
+    if (!firstProdi) return;
+
+    const firstSem = firstProdi.semesters[0];
+    const firstCourse = firstSem?.courses[0]?.courseName || "";
+    const firstMenu = firstSem?.courses[0]?.menus[0]?.menuName || "";
+
+    setSelectedProdi(firstProdi.prodiName);
+    setSelectedSemester(firstSem?.semester ?? 1);
+    setSelectedCourse(firstCourse);
+
+    if (activeWorkflow === "A") {
+      setSelectedMenu(firstMenu);
+      if (formOpen && firstMenu && newDetails.length === 0) {
+        onSelectMenuRecipe(
+          firstMenu,
+          firstCourse,
+          firstSem?.semester ?? 1,
+          firstProdi.prodiName,
+          curriculum,
+          groupCount,
+        );
+      }
+    }
+  }, [curriculum, selectedProdi, activeWorkflow, formOpen, newDetails.length, groupCount]);
+
   const workflowFilteredRequests = useMemo(() => {
     return requests.filter((r) => {
       if (activeWorkflow === "B") return r.alur === "B";
@@ -650,6 +680,11 @@ function Dashboard() {
         sidebarCollapsed={sidebarCollapsed}
         setSidebarCollapsed={setSidebarCollapsed}
         activeWorkflow={activeWorkflow}
+        onWorkflowChange={(w) => {
+          setActiveWorkflow(w);
+          setSection(w === "B" ? "Ringkasan Logistik" : "Ringkasan");
+          setStatusFilter("Semua Status");
+        }}
         exportExcel={() => exportExcel(requests)}
         exportPdf={() => exportPdf(requests)}
         notify={notify}
@@ -658,7 +693,7 @@ function Dashboard() {
             setSelectedMenu("");
             setNewDetails([{ id: "D-" + Date.now(), name: "", qty: 1, unit: "rim", price: 0 }]);
           } else {
-            setSelectedProdi(curriculum[0]?.prodiName || "D3 Perhotelan");
+            setSelectedProdi(curriculum[0]?.prodiName || "");
             setSelectedSemester(1);
             const firstCourse = curriculum[0]?.semesters[0]?.courses[0]?.courseName || "";
             setSelectedCourse(firstCourse);
@@ -734,7 +769,7 @@ function Dashboard() {
 
       {/* MAIN CONTENT AREA */}
       <div
-        className={`flex flex-1 flex-col min-w-0 overflow-x-hidden transition-[padding] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] ${
+        className={`flex flex-1 flex-col min-w-0 overflow-x-clip transition-[padding] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] ${
           sidebarCollapsed ? "lg:pl-[72px]" : "lg:pl-[265px]"
         }`}
       >
@@ -790,6 +825,7 @@ function Dashboard() {
           {section === "Pengguna & Peran" && role === "Super Admin" && (
             <UserManagementView
               users={users}
+              currentUserId={currentUser?.id}
               onAddUser={() => {
                 crud.setEditingUser(null);
                 crud.setUserModalOpen(true);
@@ -798,6 +834,9 @@ function Dashboard() {
                 crud.setEditingUser(u);
                 crud.setUserModalOpen(true);
               }}
+              onToggleStatus={crud.handleToggleUserStatus}
+              onApproveUser={crud.handleApproveUser}
+              onRejectUser={crud.handleRejectUser}
               notify={notify}
             />
           )}

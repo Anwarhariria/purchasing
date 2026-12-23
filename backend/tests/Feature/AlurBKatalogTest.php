@@ -75,7 +75,7 @@ class AlurBKatalogTest extends TestCase
             'item' => 'Pengadaan Kertas HVS',
             'unit_kerja' => 'Biro Administrasi Akademik (BAAK)',
             'applicant' => 'Dewi Sartika',
-            'need_by' => '2026-10-25',
+            'need_by' => now()->addDays(7)->toDateString(),
             'details' => [
                 [
                     'name' => 'Kertas HVS A4 80gr PaperOne',
@@ -110,7 +110,7 @@ class AlurBKatalogTest extends TestCase
             'item' => 'Pengadaan Kertas HVS Skala Kampus',
             'unit_kerja' => 'Penerimaan Mahasiswa Baru',
             'applicant' => 'Budi Staf PMB',
-            'need_by' => '2026-10-25',
+            'need_by' => now()->addDays(7)->toDateString(),
             'details' => [
                 [
                     'name' => 'Kertas HVS A4 80gr PaperOne',
@@ -133,7 +133,7 @@ class AlurBKatalogTest extends TestCase
             'item' => 'Barang Sembarangan',
             'unit_kerja' => 'Biro Administrasi Akademik (BAAK)',
             'applicant' => 'Dewi Sartika',
-            'need_by' => '2026-10-25',
+            'need_by' => now()->addDays(7)->toDateString(),
             'details' => [
                 [
                     'name' => 'Barang Siluman Tidak Ada di Katalog',
@@ -158,7 +158,7 @@ class AlurBKatalogTest extends TestCase
             'item' => 'Barang Nonaktif',
             'unit_kerja' => 'Biro Administrasi Akademik (BAAK)',
             'applicant' => 'Dewi Sartika',
-            'need_by' => '2026-10-25',
+            'need_by' => now()->addDays(7)->toDateString(),
             'details' => [
                 [
                     'name' => 'Barang Nonaktif Lama',
@@ -207,7 +207,7 @@ class AlurBKatalogTest extends TestCase
             'category' => 'Logistik & ATK Unit',
             'item' => 'Pengadaan Kertas HVS Alur B',
             'unit_kerja' => 'Biro Administrasi Akademik (BAAK)',
-            'need_by' => '2026-10-25',
+            'need_by' => now()->addDays(7)->toDateString(),
             'details' => [
                 [
                     'name' => 'Kertas HVS A4 80gr PaperOne',

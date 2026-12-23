@@ -19,8 +19,8 @@ class JadwalBulananRamalan extends Command
     {
         $this->info("=== Memulai Jadwal Bulanan Peramalan Kebutuhan Alur B ===");
 
-        $url = env('FORECAST_SERVICE_URL', 'http://127.0.0.1:8001');
-        $token = env('FORECAST_INTERNAL_TOKEN', 'spake-forecast-internal-secret-key-2026');
+        $url = config('services.forecast.url', 'http://127.0.0.1:8001');
+        $token = config('services.forecast.token');
 
         // 1. Kumpulkan data historis Alur B menggunakan builder tunggal
         $dataset = RamalanDatasetBuilder::build();
@@ -33,6 +33,11 @@ class JadwalBulananRamalan extends Command
         // 2. Latih ulang model melalui AI service
         $activeModelId = null;
         try {
+            $isSimulatedEnv = config('services.forecast.data_simulasi');
+            $isSimulated = $isSimulatedEnv !== null 
+                ? filter_var($isSimulatedEnv, FILTER_VALIDATE_BOOLEAN)
+                : DB::table('requests')->where('sumber', 'simulasi')->exists();
+
             $trainRes = Http::timeout(180)
                 ->withHeaders([
                     'X-Internal-Token' => $token,
@@ -40,27 +45,32 @@ class JadwalBulananRamalan extends Command
                 ])
                 ->post("{$url}/train", [
                     'dataset' => $dataset,
-                    'is_simulated_data' => false,
+                    'is_simulated_data' => $isSimulated,
                 ]);
 
             if ($trainRes->successful()) {
                 $resData = $trainRes->json();
+                $dataMetrics = $resData['data'] ?? $resData;
+
+                $versionNum = $dataMetrics['version'] ?? $resData['version'] ?? $resData['model_version'] ?? null;
+                $versiString = $versionNum ? "rf_v{$versionNum}" : ('rf_v' . time());
+
                 ModelPeramalan::where('aktif', true)->update(['aktif' => false]);
                 $newModel = ModelPeramalan::create([
-                    'versi' => $resData['model_version'] ?? ('rf_v' . time()),
-                    'varian' => $resData['selected_variant'] ?? 'residual',
-                    'parameter' => $resData['best_params'] ?? [],
-                    'mae_rf' => $resData['mae'] ?? null,
-                    'mape_rf' => $resData['mape'] ?? null,
-                    'mape_ma3' => $resData['mape_ma3'] ?? null,
-                    'mape_snaive' => $resData['mape_snaive'] ?? null,
-                    'rolling_origin_results' => $resData['rolling_origin_results'] ?? [],
-                    'jumlah_data' => $resData['training_samples'] ?? count($dataset),
+                    'versi' => $versiString,
+                    'varian' => $dataMetrics['selected_variant'] ?? 'residual',
+                    'parameter' => $dataMetrics['best_params'] ?? [],
+                    'mae_rf' => $dataMetrics['mae_rf'] ?? $dataMetrics['mae'] ?? null,
+                    'mape_rf' => $dataMetrics['mape_rf'] ?? $dataMetrics['mape'] ?? null,
+                    'mape_ma3' => $dataMetrics['mape_ma3'] ?? null,
+                    'mape_snaive' => $dataMetrics['mape_snaive'] ?? null,
+                    'rolling_origin_results' => $dataMetrics['rolling_windows'] ?? $dataMetrics['rolling_origin_results'] ?? [],
+                    'jumlah_data' => $dataMetrics['row_count'] ?? $dataMetrics['training_samples'] ?? count($dataset),
                     'sumber_data' => 'Pengadaan Alur B',
-                    'is_simulated' => (bool)($resData['is_simulated_data'] ?? false),
+                    'is_simulated' => (bool)($dataMetrics['is_simulated_data'] ?? $isSimulated),
                     'aktif' => true,
-                    'trained_at' => now(),
-                    'artifact_path' => $resData['artifact_path'] ?? null,
+                    'trained_at' => $dataMetrics['trained_at'] ?? now(),
+                    'artifact_path' => "models/{$versiString}.joblib",
                 ]);
                 $activeModelId = $newModel->id;
                 $this->info("Pelatihan ulang berhasil: Versi {$newModel->versi} aktif.");

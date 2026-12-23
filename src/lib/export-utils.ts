@@ -3,20 +3,14 @@ import autoTable, { type UserOptions } from "jspdf-autotable";
 import ExcelJS from "exceljs";
 import { money } from "@/lib/utils";
 import type { RequestItem } from "@/types/procurement";
+import { ASAINDO_LOGO_BASE64 } from "./export/asaindo-logo-base64";
 
 interface JsPDFWithAutoTable extends jsPDF {
   lastAutoTable?: { finalY: number };
 }
 
-export {
-  exportBkkPdf,
-  exportBatchBkkPdf,
-  isBkkPrintable,
-  terbilang,
-} from "./export/bkk-pdf-export";
-
 // Helper universal download menggunakan Blob HTML5 native
-export function downloadBlob(blob: Blob, filename: string) {
+function downloadBlob(blob: Blob, filename: string) {
   if (typeof window === "undefined") return;
   const url = window.URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -47,12 +41,14 @@ export async function exportExcel(
         : `Rentang Waktu: ${options?.periodLabel || "Semua Periode"} | Seluruh Pemohon`;
 
     // Header Lembaga
-    ws1.addRow(["UNIVERSITAS ASA INDONESIA (ASAINDO) - SISTEM PENGADAAN KAMPUS (SPAKE)"]);
+    ws1.addRow(["UNIVERSITAS ASA INDONESIA - SISTEM PENGADAAN KAMPUS (SPAKE)"]);
     ws1.getRow(1).font = { bold: true, size: 14, color: { argb: "FF800000" } };
     ws1.addRow(["LAPORAN REALISASI PEMBELANJAAN & REKONSILIASI BUKU KASBON"]);
     ws1.getRow(2).font = { bold: true, size: 11, color: { argb: "FF1E3A8A" } };
+    ws1.addRow(["Kampus Terpadu: Jl. Raya Kalimalang No. 2A, Jakarta Timur 13620 | Telp: (021) 8611-2026"]);
+    ws1.getRow(3).font = { size: 9, color: { argb: "FF555555" } };
     ws1.addRow([filterText]);
-    ws1.getRow(3).font = { italic: true, size: 10, color: { argb: "FF555555" } };
+    ws1.getRow(4).font = { italic: true, size: 9, color: { argb: "FF555555" } };
     ws1.addRow([]);
 
     // Hitung total akumulatif
@@ -230,12 +226,14 @@ export async function exportExcel(
 
     // SHEET 2: LAMPIRAN BUKTI BON BELANJA (TABEL REKAP BUKTI NOTA FISIK)
     const wsBon = workbook.addWorksheet("Lampiran Bukti Bon Belanja");
-    wsBon.addRow(["UNIVERSITAS ASA INDONESIA (ASAINDO) - LAMPIRAN BUKTI FISIK BON BELANJA ASDOS"]);
+    wsBon.addRow(["UNIVERSITAS ASA INDONESIA - LAMPIRAN BUKTI FISIK BON BELANJA ASDOS"]);
     wsBon.getRow(1).font = { bold: true, size: 13, color: { argb: "FF800000" } };
     wsBon.addRow(["Daftar Bukti Fisik Nota & Kuitansi Pembelanjaan yang Diverifikasi Keuangan"]);
     wsBon.getRow(2).font = { bold: true, size: 10, color: { argb: "FF1E3A8A" } };
+    wsBon.addRow(["Kampus Terpadu: Jl. Raya Kalimalang No. 2A, Jakarta Timur 13620"]);
+    wsBon.getRow(3).font = { size: 9, color: { argb: "FF555555" } };
     wsBon.addRow([filterText]);
-    wsBon.getRow(3).font = { italic: true, size: 9, color: { argb: "FF555555" } };
+    wsBon.getRow(4).font = { italic: true, size: 9, color: { argb: "FF555555" } };
     wsBon.addRow([]);
 
     const bonHeaders = [
@@ -334,10 +332,12 @@ export async function exportExcel(
 
     // SHEET 2: RINCIAN BAHAN DETAIL PER BARIS (DAFTAR ITEM LENGKAP)
     const ws2 = workbook.addWorksheet("Rincian Item Bahan Lengkap");
-    ws2.addRow(["RINCIAN DETAIL BAHAN / BARANG YANG DIPESAN PER TRANSAKSI"]);
+    ws2.addRow(["UNIVERSITAS ASA INDONESIA - RINCIAN DETAIL BAHAN / BARANG TRANSAKSI"]);
     ws2.getRow(1).font = { bold: true, size: 12, color: { argb: "FF800000" } };
+    ws2.addRow(["Kampus Terpadu: Jl. Raya Kalimalang No. 2A, Jakarta Timur 13620"]);
+    ws2.getRow(2).font = { size: 9, color: { argb: "FF555555" } };
     ws2.addRow([filterText]);
-    ws2.getRow(2).font = { italic: true, size: 9, color: { argb: "FF555555" } };
+    ws2.getRow(3).font = { italic: true, size: 9, color: { argb: "FF555555" } };
     ws2.addRow([]);
 
     const detailHeaders = [
@@ -434,10 +434,12 @@ export async function exportExcel(
 
     // SHEET 3: REKAP PER NAMA ASDOS / STAF
     const ws3 = workbook.addWorksheet("Rekap Per Nama Asdos");
-    ws3.addRow(["REKAPITULASI DANA & KAS BELANJA PER NAMA PEMOHON"]);
+    ws3.addRow(["UNIVERSITAS ASA INDONESIA - REKAPITULASI DANA & KAS BELANJA PER NAMA PEMOHON"]);
     ws3.getRow(1).font = { bold: true, size: 12, color: { argb: "FF800000" } };
+    ws3.addRow(["Kampus Terpadu: Jl. Raya Kalimalang No. 2A, Jakarta Timur 13620"]);
+    ws3.getRow(2).font = { size: 9, color: { argb: "FF555555" } };
     ws3.addRow([`Periode: ${options?.periodLabel || "Semua Periode"}`]);
-    ws3.getRow(2).font = { italic: true, size: 9, color: { argb: "FF555555" } };
+    ws3.getRow(3).font = { italic: true, size: 9, color: { argb: "FF555555" } };
     ws3.addRow([]);
 
     const asdosHeaders = [
@@ -543,22 +545,46 @@ export function exportPdf(
       fn(d, opts);
     };
 
-    // Header Lembaga
-    doc.setFontSize(13);
-    doc.setTextColor(128, 0, 0);
-    doc.text("UNIVERSITAS ASA INDONESIA (ASAINDO) - SISTEM PENGADAAN (SPAKE)", 14, 12);
-
-    doc.setFontSize(10);
-    doc.setTextColor(20, 20, 20);
-    doc.text("LAPORAN REALISASI PEMBELANJAAN & REKONSILIASI KASBON KEUANGAN", 14, 18);
-
-    doc.setFontSize(8.5);
-    doc.setTextColor(80, 80, 80);
+    // Header Lembaga dengan Logo Resmi
     const filterInfo =
       options?.applicantFilter && options.applicantFilter !== "Semua Asdos"
         ? `Pemohon: ${options.applicantFilter} | Rentang Tanggal: ${options.periodLabel || "Semua"}`
         : `Rentang Tanggal: ${options?.periodLabel || "Semua Periode"} | Seluruh Pemohon`;
-    doc.text(filterInfo, 14, 23);
+
+    try {
+      doc.addImage(ASAINDO_LOGO_BASE64, "PNG", 14, 7, 13, 14.1);
+      doc.setFontSize(11);
+      doc.setTextColor(128, 0, 0);
+      doc.text("UNIVERSITAS ASA INDONESIA - SISTEM PENGADAAN (SPAKE)", 30, 11);
+
+      doc.setFontSize(9);
+      doc.setTextColor(20, 20, 20);
+      doc.text("LAPORAN REALISASI PEMBELANJAAN & REKONSILIASI KASBON KEUANGAN", 30, 15.5);
+
+      doc.setFontSize(7.2);
+      doc.setTextColor(80, 80, 80);
+      doc.text(
+        `${filterInfo}  |  Kampus Terpadu: Jl. Raya Kalimalang No. 2A, Jakarta Timur 13620`,
+        30,
+        19.5,
+      );
+    } catch {
+      doc.setFontSize(11);
+      doc.setTextColor(128, 0, 0);
+      doc.text("UNIVERSITAS ASA INDONESIA - SISTEM PENGADAAN (SPAKE)", 14, 11);
+
+      doc.setFontSize(9);
+      doc.setTextColor(20, 20, 20);
+      doc.text("LAPORAN REALISASI PEMBELANJAAN & REKONSILIASI KASBON KEUANGAN", 14, 15.5);
+
+      doc.setFontSize(7.2);
+      doc.setTextColor(80, 80, 80);
+      doc.text(
+        `${filterInfo}  |  Kampus Terpadu: Jl. Raya Kalimalang No. 2A, Jakarta Timur 13620`,
+        14,
+        19.5,
+      );
+    }
 
     // Hitung total
     let totalTf = 0;
@@ -758,13 +784,41 @@ export function exportSinglePdf(req: RequestItem, notify?: (msg: string) => void
       fn(d, opts);
     };
 
-    // Header Lembaga
-    doc.setFontSize(14);
-    doc.setTextColor(128, 0, 0);
-    doc.text("INSTITUT ASAINDO - SISTEM PENGADAAN (SPAKE)", 14, 15);
-    doc.setFontSize(10);
-    doc.setTextColor(60, 60, 60);
-    doc.text("SURAT PERMOHONAN PENGADAAN (PURCHASE REQUISITION - PR)", 14, 22);
+    // Header Lembaga dengan Logo Resmi
+    try {
+      doc.addImage(ASAINDO_LOGO_BASE64, "PNG", 14, 8, 14, 15.2);
+      doc.setFontSize(13);
+      doc.setTextColor(128, 0, 0);
+      doc.text("UNIVERSITAS ASA INDONESIA", 31, 13.5);
+
+      doc.setFontSize(9.5);
+      doc.setTextColor(50, 50, 50);
+      doc.text("SURAT PERMOHONAN PENGADAAN (PURCHASE REQUISITION - PR)", 31, 18.5);
+
+      doc.setFontSize(7.2);
+      doc.setTextColor(100, 100, 100);
+      doc.text(
+        "Kampus Terpadu: Jl. Raya Kalimalang No. 2A, Jakarta Timur 13620 | Telp: (021) 8611-2026",
+        31,
+        23,
+      );
+    } catch {
+      doc.setFontSize(13);
+      doc.setTextColor(128, 0, 0);
+      doc.text("UNIVERSITAS ASA INDONESIA", 14, 13.5);
+
+      doc.setFontSize(9.5);
+      doc.setTextColor(50, 50, 50);
+      doc.text("SURAT PERMOHONAN PENGADAAN (PURCHASE REQUISITION - PR)", 14, 18.5);
+
+      doc.setFontSize(7.2);
+      doc.setTextColor(100, 100, 100);
+      doc.text(
+        "Kampus Terpadu: Jl. Raya Kalimalang No. 2A, Jakarta Timur 13620 | Telp: (021) 8611-2026",
+        14,
+        23,
+      );
+    }
 
     // Metadata PR Box
     applyAutoTable(doc, {
@@ -944,6 +998,8 @@ export async function exportSingleExcel(req: RequestItem, notify?: (msg: string)
     // --- SHEET 1: TM 1 ---
     const ws1 = workbook.getWorksheet("TM 1");
     if (ws1) {
+      ws1.getCell("D1").value = "UNIVERSITAS ASA INDONESIA";
+      ws1.getCell("D3").value = "Kampus B Jl. Raya Kalimalang No. 2A Jakarta Timur 13620";
       ws1.getCell("D7").value = req.department || req.course || "";
       ws1.getCell("D8").value = req.applicant || "";
       ws1.getCell("F9").value = req.date || "";
@@ -1050,6 +1106,9 @@ export async function exportSingleExcel(req: RequestItem, notify?: (msg: string)
     // --- SHEET 3: LAPORAN ---
     const ws3 = workbook.getWorksheet("LAPORAN ");
     if (ws3) {
+      ws3.getCell("A1").value = "UNIVERSITAS ASA INDONESIA";
+      ws3.getCell("A3").value = "Jl. Raya Kalimalang No. 2A Cipinang Melayu";
+      ws3.getCell("A4").value = "Jakarta Timur 13620";
       ws3.getCell("B7").value = req.menu || req.item || "";
       ws3.getCell("B8").value = req.applicant || "";
       ws3.getCell("G9").value = req.date || "";

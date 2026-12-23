@@ -5,6 +5,12 @@
 
     RewriteEngine On
 
+    # Usulan Pengalihan HTTP -> HTTPS (BUG-22) - BELUM DIAKTIFKAN.
+    # Aktifkan hanya di server production setelah Force HTTPS / SSL dipastikan aktif:
+    # RewriteCond %{HTTPS} !=on
+    # RewriteCond %{HTTP:X-Forwarded-Proto} !https [NC]
+    # RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]

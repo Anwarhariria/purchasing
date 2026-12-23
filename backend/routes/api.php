@@ -13,8 +13,12 @@ use App\Http\Controllers\Api\KatalogBarangController;
 // Public Authentication Endpoints (Rate limited per email+IP: 5 attempts per minute)
 Route::get('/login', fn() => response()->json(['status' => 'error', 'message' => 'Unauthenticated.'], 401))->name('login');
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
+Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:login');
 Route::prefix('auth')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
+    Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:login');
+    // Logout dibuat publik: token yang sudah tidak berlaku tetap mendapat respons 200 (tidak muncul error 401)
+    Route::post('/logout', [AuthController::class, 'logout']);
 });
 
 // ALL PROTECTED ROUTES: Strictly guarded by Sanctum authentication
@@ -22,7 +26,6 @@ Route::middleware('auth:sanctum')->group(function () {
     // Auth Session
     Route::prefix('auth')->group(function () {
         Route::get('/me', [AuthController::class, 'me']);
-        Route::post('/logout', [AuthController::class, 'logout']);
     });
 
     // Units (7 unit kerja kampus SRS)
@@ -31,10 +34,13 @@ Route::middleware('auth:sanctum')->group(function () {
         'data' => \App\Models\Unit::orderBy('id')->get(['id', 'nama', 'kode']),
     ]));
 
-    // Users Management (Only Super Admin can create/list/update)
+    // Users Management (Only Super Admin can create/list/update/approve/reject)
     Route::get('/users', [AuthController::class, 'users']);
     Route::post('/users', [AuthController::class, 'storeUser']);
     Route::match(['put', 'patch'], '/users/{id}', [AuthController::class, 'updateUser']);
+    Route::post('/users/{id}/toggle-status', [AuthController::class, 'toggleUserStatus']);
+    Route::post('/users/{id}/approve', [AuthController::class, 'approveUser']);
+    Route::post('/users/{id}/reject', [AuthController::class, 'rejectUser']);
 
     // Procurement Requests
     Route::prefix('requests')->group(function () {
@@ -77,6 +83,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::prefix('curriculums')->group(function () {
         Route::get('/', [CurriculumController::class, 'index']);
         Route::post('/', [CurriculumController::class, 'store']);
+        Route::put('/sync', [CurriculumController::class, 'sync']);
     });
 
     // Notifications (Personalized)

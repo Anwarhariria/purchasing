@@ -11,7 +11,9 @@ load_dotenv(BASE_DIR / ".env")
 
 HOST = os.getenv("HOST", "0.0.0.0")
 PORT = int(os.getenv("PORT", "8001"))
-INTERNAL_TOKEN = os.getenv("INTERNAL_TOKEN", "spake-forecast-internal-secret-key-2026")
+INTERNAL_TOKEN = os.getenv("INTERNAL_TOKEN")
+if not INTERNAL_TOKEN:
+    raise RuntimeError("INTERNAL_TOKEN belum diatur di .env! Layanan menolak start.")
 MODEL_DIR = Path(os.getenv("MODEL_DIR", str(BASE_DIR / "models")))
 if not MODEL_DIR.is_absolute():
     MODEL_DIR = BASE_DIR / MODEL_DIR

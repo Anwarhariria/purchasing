@@ -136,6 +136,7 @@ export type ProdiCurriculum = StudyProgramData;
 export type Ingredient = RecipeIngredient;
 
 export interface LabStockItem {
+  id?: string | undefined;
   stock: number;
   unit: string;
 }
@@ -272,79 +273,6 @@ export interface KasbonTransactionDetail {
   notes?: string | undefined;
 }
 
-export interface KatalogBarangItem {
-  id: string;
-  kode: string;
-  nama: string;
-  kategori: "Kertas & Dokumen" | "Tinta & Toner" | "Alat Tulis Kantor" | "Kebersihan & Sarpras";
-  satuan: string;
-  hargaAcuan: number;
-  stokTersedia: number;
-  targetUnit?: string;
-}
-
-export const UNIT_KERJA_LIST = [
-  "Penerimaan Mahasiswa Baru",
-  "Perpustakaan",
-  "Sekretariat S1 Terapan Perhotelan",
-  "Sekretariat S2 Terapan Pariwisata",
-  "Sekretariat D3 Perhotelan",
-  "Lembaga Sertifikasi Profesi",
-] as const;
-
-export const MASTER_DEPARTMENTS = [
-  {
-    value: "Laboratorium Dapur & Restoran Perhotelan",
-    label: "Kitchen (Laboratorium Dapur Praktik Kuliner)",
-    category: "Kitchen & Kuliner",
-  },
-  {
-    value: "Keuangan Kitchen (Praktikum & Kasbon)",
-    label: "Keuangan Kitchen (Praktikum & Kasbon)",
-    category: "Kitchen & Kuliner",
-  },
-  {
-    value: "Penerimaan Mahasiswa Baru",
-    label: "PMB (Penerimaan Mahasiswa Baru)",
-    category: "Unit Kerja & Administrasi",
-  },
-  {
-    value: "Perpustakaan",
-    label: "Perpus (Perpustakaan)",
-    category: "Unit Kerja & Administrasi",
-  },
-  {
-    value: "Sekretariat S1 Terapan Perhotelan",
-    label: "Sekretariat S1 Terapan Perhotelan",
-    category: "Unit Kerja & Administrasi",
-  },
-  {
-    value: "Sekretariat S2 Terapan Pariwisata",
-    label: "Sekretariat S2 Terapan Pariwisata",
-    category: "Unit Kerja & Administrasi",
-  },
-  {
-    value: "Sekretariat D3 Perhotelan",
-    label: "Sekretariat D3 Perhotelan",
-    category: "Unit Kerja & Administrasi",
-  },
-  {
-    value: "Lembaga Sertifikasi Profesi",
-    label: "LSP (Lembaga Sertifikasi Profesi)",
-    category: "Unit Kerja & Administrasi",
-  },
-  {
-    value: "Keuangan Umum & Logistik",
-    label: "Keuangan Umum & Logistik",
-    category: "Unit Kerja & Administrasi",
-  },
-  {
-    value: "Pusat Kendali Sistem & IT",
-    label: "Pusat Kendali Sistem & IT",
-    category: "Keuangan & Sistem",
-  },
-] as const;
-
 export interface ProcurementActivityLog {
   id?: string | number | undefined;
   procurementRequestId?: string | undefined;
@@ -374,7 +302,7 @@ export interface User {
   role: Role;
   unit_id?: string | null | undefined;
   department: string;
-  status: "Aktif" | "Nonaktif";
+  status: "Aktif" | "Nonaktif" | "Ditangguhkan" | "Menunggu Persetujuan";
 }
 
 export interface UserAccount extends User {
@@ -389,41 +317,6 @@ export interface NotificationItem {
   targetRole: Role | "Semua";
   requestId?: string | undefined;
   read?: boolean | undefined;
-}
-
-export interface HistoricalDataPoint {
-  month: string;
-  actual: number;
-}
-
-export interface IngredientForecastItem {
-  id: string;
-  name: string;
-  unit: string;
-  category: "Bahan Segar / Basah (Perishable)" | "Bahan Kering / Tahan Lama";
-  history: HistoricalDataPoint[];
-}
-
-export interface ForecastCalculationRow {
-  month: string;
-  actual: number;
-  forecast: number;
-  error: number;
-  absError: number;
-  ape: number;
-  sqError: number;
-}
-
-export interface ForecastResult {
-  rows: ForecastCalculationRow[];
-  nextForecast: number;
-  nextMonthLabel: string;
-  horizonForecasts: { month: string; forecast: number }[];
-  mape: number;
-  mad: number;
-  mse: number;
-  rmse: number;
-  evaluation: string;
 }
 
 // ==========================================

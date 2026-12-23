@@ -21,6 +21,7 @@ interface SidebarProps {
   notify: (msg: string) => void;
   currentUser: UserAccount | null;
   activeWorkflow?: "A" | "B";
+  onWorkflowChange?: ((w: "A" | "B") => void) | undefined;
   // Role Input Action Handlers
   onOpenCreateRequest?: (() => void) | undefined;
   onOpenAddStock?: (() => void) | undefined;
@@ -74,6 +75,7 @@ export function Sidebar({
   notify: _notify,
   currentUser,
   activeWorkflow = "A",
+  onWorkflowChange,
   onOpenCreateRequest,
   onOpenAddStock,
   onOpenAddUser,
@@ -226,6 +228,32 @@ export function Sidebar({
                   <Menu className="size-5 text-sky-200" />
                 </Button>
               </SidebarTooltip>
+            </div>
+          )}
+
+          {/* Pemilih Alur khusus Super Admin: Alur A (Kitchen) / Alur B (Unit Kerja & Model Peramalan) */}
+          {role === "Super Admin" && onWorkflowChange && !isMini && (
+            <div className="mb-4 px-1">
+              <div className="px-2 pb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-blue-200/80">
+                Alur Pengadaan
+              </div>
+              <div className="grid grid-cols-2 gap-1 rounded-lg bg-white/10 p-1">
+                {(["A", "B"] as const).map((w) => (
+                  <button
+                    key={w}
+                    type="button"
+                    onClick={() => onWorkflowChange(w)}
+                    aria-pressed={activeWorkflow === w}
+                    className={`rounded-md px-2 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+                      activeWorkflow === w
+                        ? "bg-white text-[#1e3a8a] shadow-sm"
+                        : "text-blue-100 hover:bg-white/10"
+                    }`}
+                  >
+                    {w === "A" ? "Alur A · Kitchen" : "Alur B · Unit"}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
 

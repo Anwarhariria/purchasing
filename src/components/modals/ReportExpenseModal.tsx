@@ -84,7 +84,7 @@ export const ReportExpenseModal: React.FC<ReportExpenseModalProps> = ({
 
           <div>
             <label className="block text-xs font-bold text-foreground mb-1">
-              Total Belanja Riil Sesuai Nota/Bon (Rp) <span className="text-red-500">*</span>
+              Total Belanja Riil Sesuai Nota/Bon (Rp)
             </label>
             <Input
               type="number"
@@ -138,8 +138,7 @@ export const ReportExpenseModal: React.FC<ReportExpenseModalProps> = ({
           {/* Upload Foto Bon/Nota atau Dokumen PDF */}
           <div>
             <label className="block text-xs font-bold text-foreground mb-1">
-              Unggah Foto Bon / Dokumen Nota Belanja (JPG/PNG/PDF){" "}
-              <span className="text-red-500">* (Wajib)</span>
+              Unggah Foto Bon / Dokumen Nota Belanja (JPG/PNG/PDF)
             </label>
             <Input
               type="file"

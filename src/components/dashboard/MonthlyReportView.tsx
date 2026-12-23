@@ -465,25 +465,25 @@ export const MonthlyReportView: React.FC<MonthlyReportViewProps> = ({
             </div>
 
             <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-[11px]">
-              <div className="bg-white/80 dark:bg-slate-900/80 p-2.5 rounded-lg border border-sky-100 dark:border-sky-900/40">
+              <div className="bg-white/90 p-2.5 rounded-lg border border-sky-100 shadow-xs">
                 <span className="text-muted-foreground block text-[10px]">Total Transaksi</span>
                 <span className="font-extrabold text-foreground text-sm">
                   {displayedRequests.length} kali belanja
                 </span>
               </div>
-              <div className="bg-white/80 dark:bg-slate-900/80 p-2.5 rounded-lg border border-sky-100 dark:border-sky-900/40">
+              <div className="bg-white/90 p-2.5 rounded-lg border border-sky-100 shadow-xs">
                 <span className="text-muted-foreground block text-[10px]">
                   Dana Ditransfer (TF)
                 </span>
                 <span className="font-extrabold text-primary text-sm">{money(totalCair)}</span>
               </div>
-              <div className="bg-white/80 dark:bg-slate-900/80 p-2.5 rounded-lg border border-sky-100 dark:border-sky-900/40">
+              <div className="bg-white/90 p-2.5 rounded-lg border border-sky-100 shadow-xs">
                 <span className="text-muted-foreground block text-[10px]">Belanja Riil (Bon)</span>
                 <span className="font-extrabold text-foreground text-sm">
                   {money(totalBelanja)}
                 </span>
               </div>
-              <div className="bg-white/80 dark:bg-slate-900/80 p-2.5 rounded-lg border border-sky-100 dark:border-sky-900/40">
+              <div className="bg-white/90 p-2.5 rounded-lg border border-sky-100 shadow-xs">
                 <span className="text-muted-foreground block text-[10px]">Selisih Kas Akhir</span>
                 <span
                   className={`font-extrabold text-sm ${totalKurang > 0 ? "text-rose-600" : totalKembalian > 0 ? "text-emerald-600" : "text-foreground"}`}
@@ -782,11 +782,10 @@ export const MonthlyReportView: React.FC<MonthlyReportViewProps> = ({
                   </td>
                 </tr>
               ) : (
-                displayedRequests.map((r, idx) => (
+                displayedRequests.map((r) => (
                   <tr
                     key={r.id}
-                    className="animate-row-enter transition-colors hover:bg-surface/60"
-                    style={{ animationDelay: `${idx * 20}ms` }}
+                    className="transition-colors hover:bg-surface/60"
                   >
                     {/* Tanggal Belanja */}
                     <td className="px-3.5 py-3 text-muted-foreground font-mono text-[11px] whitespace-nowrap">

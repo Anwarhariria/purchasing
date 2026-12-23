@@ -113,6 +113,7 @@ class User extends Authenticatable
         if (str_contains($dept, 'PERPUS') || str_contains($email, 'perpus')) return 'PERPUS';
         if (str_contains($dept, 'SEKRETARIAT S1') || str_contains($dept, 'SEKR-S1') || str_contains($email, 'sekre.s1')) return 'SEKR-S1';
         if (str_contains($dept, 'SEKRETARIAT S2') || str_contains($dept, 'SEKR-S2') || str_contains($email, 'sekre.s2')) return 'SEKR-S2';
+        if (str_contains($dept, 'SEKRETARIAT D1') || str_contains($dept, 'SEKR-D1') || str_contains($email, 'sekre.d1')) return 'SEKR-D1';
         if (str_contains($dept, 'SEKRETARIAT D3') || str_contains($dept, 'SEKR-D3') || str_contains($email, 'sekre.d3') || str_contains($email, 'sekre@')) return 'SEKR-D3';
         if (str_contains($dept, 'LSP') || str_contains($dept, 'SERTIFIKASI') || str_contains($email, 'lsp')) return 'LSP';
 

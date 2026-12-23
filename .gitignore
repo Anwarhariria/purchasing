@@ -70,3 +70,7 @@ docs/REFACTOR_PLAN.md
 # Playwright demo output
 demo/hasil/
 demo/playwright-report/
+
+forecast-service/.venv/
+playwright-report/
+test-results/

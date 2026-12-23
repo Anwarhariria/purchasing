@@ -24,7 +24,7 @@ export interface NavItem {
   count?: number | undefined;
 }
 
-export interface NavBadgeCounts {
+interface NavBadgeCounts {
   requestsCount?: number;
   stockCount?: number;
   pendingReviewCount?: number;
@@ -103,7 +103,7 @@ export function getSidebarNav(
     }
   }
 
-  // Navigasi Khusus Alur A: Kitchen & Praktikum (D3 Perhotelan)
+  // Navigasi Khusus Alur A: Kitchen & Praktikum
   switch (role) {
     case "Asdos Kitchen":
     case "Staf Unit":

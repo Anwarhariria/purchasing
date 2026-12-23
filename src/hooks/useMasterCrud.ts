@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { SpakeApi } from "@/lib/api-client";
 import type {
@@ -29,14 +29,16 @@ export function useMasterCrud({
   setUsers,
   currentUser,
   setCurrentUser,
-  labStock: _labStock,
+  labStock,
   setLabStock,
   selectedProdi,
   setSelectedProdi,
   notify,
 }: UseMasterCrudProps) {
   // Master Prodi State
-  const [adminSelectedProdi, setAdminSelectedProdi] = useState<string>("D3 Perhotelan");
+  const [adminSelectedProdi, setAdminSelectedProdi] = useState<string>(
+    curriculum[0]?.prodiName || "",
+  );
   const [adminSelectedSem, setAdminSelectedSem] = useState<number>(1);
   const [prodiModalOpen, setProdiModalOpen] = useState(false);
   const [newProdiName, setNewProdiName] = useState("");
@@ -47,7 +49,36 @@ export function useMasterCrud({
   const [courseFormName, setCourseFormName] = useState("");
 
   // Master Menu State (Kaprodi)
-  const [kaprodiSelectedProdi, setKaprodiSelectedProdi] = useState<string>("D3 Perhotelan");
+  const [kaprodiSelectedProdi, setKaprodiSelectedProdi] = useState<string>(
+    curriculum[0]?.prodiName || "",
+  );
+
+  // Simpan perubahan kurikulum ke database. Bila gagal, tampilan dikembalikan seperti semula.
+  function commitCurriculum(
+    updater: StudyProgramData[] | ((prev: StudyProgramData[]) => StudyProgramData[]),
+  ) {
+    const previous = curriculum;
+    const next = typeof updater === "function" ? updater(curriculum) : updater;
+    setCurriculum(next);
+    if (!SpakeApi.hasToken()) return;
+    SpakeApi.syncCurriculum(next).catch((err: unknown) => {
+      setCurriculum(previous);
+      toast.error(
+        err instanceof Error
+          ? `Gagal menyimpan kurikulum: ${err.message}`
+          : "Gagal menyimpan kurikulum ke server.",
+      );
+    });
+  }
+
+  // Pilihan prodi mengikuti data kurikulum dari database (tidak lagi dikunci ke satu prodi)
+  useEffect(() => {
+    const names = curriculum.map((p) => p.prodiName);
+    const first = names[0];
+    if (!first) return;
+    if (!names.includes(adminSelectedProdi)) setAdminSelectedProdi(first);
+    if (!names.includes(kaprodiSelectedProdi)) setKaprodiSelectedProdi(first);
+  }, [curriculum, adminSelectedProdi, kaprodiSelectedProdi]);
   const [kaprodiSelectedSem, setKaprodiSelectedSem] = useState<number>(1);
   const [kaprodiSelectedCourse, setKaprodiSelectedCourse] = useState<string>(
     "Tata Boga Dasar & Sanitasi Hygiene",
@@ -86,7 +117,7 @@ export function useMasterCrud({
         courses: [],
       })),
     };
-    setCurriculum((prev) => [...prev, newProdi]);
+    commitCurriculum((prev) => [...prev, newProdi]);
     setAdminSelectedProdi(name);
     setNewProdiName("");
     setProdiModalOpen(false);
@@ -99,7 +130,7 @@ export function useMasterCrud({
       return;
     }
     const updated = curriculum.filter((p) => p.prodiName !== prodiToDelete);
-    setCurriculum(updated);
+    commitCurriculum(updated);
     if (adminSelectedProdi === prodiToDelete && updated[0]) {
       setAdminSelectedProdi(updated[0].prodiName);
     }
@@ -115,7 +146,7 @@ export function useMasterCrud({
     const cName = courseFormName.trim();
     if (!cName) return;
 
-    setCurriculum((prev) =>
+    commitCurriculum((prev) =>
       prev.map((p) => {
         if (p.prodiName !== adminSelectedProdi) return p;
         return {
@@ -154,7 +185,7 @@ export function useMasterCrud({
   }
 
   function handleDeleteCourse(courseNameToDelete: string) {
-    setCurriculum((prev) =>
+    commitCurriculum((prev) =>
       prev.map((p) => {
         if (p.prodiName !== adminSelectedProdi) return p;
         return {
@@ -206,7 +237,7 @@ export function useMasterCrud({
       return;
     }
 
-    setCurriculum((prev) =>
+    commitCurriculum((prev) =>
       prev.map((p) => {
         if (p.prodiName !== kaprodiSelectedProdi) return p;
         return {
@@ -251,7 +282,7 @@ export function useMasterCrud({
   }
 
   function handleDeleteMenu(courseName: string, menuNameToDelete: string) {
-    setCurriculum((prev) =>
+    commitCurriculum((prev) =>
       prev.map((p) => {
         if (p.prodiName !== kaprodiSelectedProdi) return p;
         return {
@@ -285,6 +316,7 @@ export function useMasterCrud({
     const department = String(data.get("department") || "").trim();
     const unitId = String(data.get("unit_id") || "").trim() || undefined;
     const password = String(data.get("password") || "password123").trim();
+    const userStatus = (data.get("status") as "Aktif" | "Nonaktif") || editingUser?.status || "Aktif";
 
     if (!name || !email) return;
 
@@ -297,6 +329,7 @@ export function useMasterCrud({
           role: userRole,
           department,
           unit_id: unitId,
+          status: userStatus,
         };
 
         if (SpakeApi.hasToken()) {
@@ -306,6 +339,7 @@ export function useMasterCrud({
             role: userRole,
             department,
             unit_id: unitId,
+            status: userStatus,
           });
           if (res?.data) {
             savedUser = res.data;
@@ -354,8 +388,85 @@ export function useMasterCrud({
     }
   }
 
+  async function handleToggleUserStatus(targetUser: UserAccount) {
+    if (currentUser && (currentUser.id === targetUser.id || currentUser.email === targetUser.email)) {
+      toast.error("Anda tidak dapat menonaktifkan akun Super Admin Anda sendiri.");
+      return;
+    }
+
+    const newStatus = targetUser.status === "Aktif" ? "Nonaktif" : "Aktif";
+    try {
+      if (SpakeApi.hasToken()) {
+        const res = await SpakeApi.toggleUserStatus(targetUser.id);
+        if (res?.data) {
+          setUsers((prev) =>
+            prev.map((u) => (u.id === targetUser.id ? { ...u, status: res.data.status } : u))
+          );
+        } else {
+          setUsers((prev) =>
+            prev.map((u) => (u.id === targetUser.id ? { ...u, status: newStatus } : u))
+          );
+        }
+      } else {
+        setUsers((prev) =>
+          prev.map((u) => (u.id === targetUser.id ? { ...u, status: newStatus } : u))
+        );
+      }
+
+      notify(
+        newStatus === "Nonaktif"
+          ? `Akun ${targetUser.name} berhasil ditangguhkan (Suspend).`
+          : `Akun ${targetUser.name} berhasil diaktifkan kembali.`
+      );
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Gagal mengubah status akun.";
+      toast.error(msg);
+    }
+  }
+
+  async function handleApproveUser(targetUser: UserAccount) {
+    try {
+      if (SpakeApi.hasToken()) {
+        const res = await SpakeApi.approveUser(targetUser.id);
+        if (res?.data) {
+          setUsers((prev) =>
+            prev.map((u) => (u.id === targetUser.id ? { ...u, status: "Aktif" } : u))
+          );
+        } else {
+          setUsers((prev) =>
+            prev.map((u) => (u.id === targetUser.id ? { ...u, status: "Aktif" } : u))
+          );
+        }
+      } else {
+        setUsers((prev) =>
+          prev.map((u) => (u.id === targetUser.id ? { ...u, status: "Aktif" } : u))
+        );
+      }
+
+      notify(`Akun ${targetUser.name} berhasil disetujui (ACC) dan kini berstatus Aktif.`);
+      toast.success(`Akun ${targetUser.name} berhasil disetujui (ACC).`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Gagal menyetujui akun.";
+      toast.error(msg);
+    }
+  }
+
+  async function handleRejectUser(targetUser: UserAccount) {
+    try {
+      if (SpakeApi.hasToken()) {
+        await SpakeApi.rejectUser(targetUser.id);
+      }
+      setUsers((prev) => prev.filter((u) => u.id !== targetUser.id));
+      notify(`Pendaftaran akun ${targetUser.name} telah ditolak dan dihapus.`);
+      toast.info(`Pendaftaran akun ${targetUser.name} ditolak.`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Gagal menolak akun.";
+      toast.error(msg);
+    }
+  }
+
   // Stock CRUD
-  function handleSaveStock(e: FormEvent<HTMLFormElement>) {
+  async function handleSaveStock(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
     const selectedName = String(data.get("selectedName") || "").trim();
@@ -375,26 +486,37 @@ export function useMasterCrud({
       return;
     }
 
+    const originalName =
+      editingStockItem?.originalName && editingStockItem.originalName !== name
+        ? editingStockItem.originalName
+        : null;
+    const existing = labStock[originalName ?? name];
+    const currentItem = labStock[name];
+    const newStock =
+      inputType === "masuk" && currentItem
+        ? Number((currentItem.stock + inputAmount).toFixed(2))
+        : inputAmount;
+    const finalUnit = unit || currentItem?.unit || "kg";
+
+    let savedId = existing?.id;
+    try {
+      if (SpakeApi.hasToken()) {
+        if (existing?.id) {
+          await SpakeApi.updateStock(existing.id, { name, stock: newStock, unit: finalUnit });
+        } else {
+          const res = await SpakeApi.createStock({ name, stock: newStock, unit: finalUnit });
+          savedId = res.data?.id;
+        }
+      }
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Gagal menyimpan stok ke server.");
+      return;
+    }
+
     setLabStock((prev) => {
       const updated = { ...prev };
-      const currentItem = prev[name];
-      let newStock = inputAmount;
-
-      if (inputType === "masuk" && currentItem) {
-        newStock = Number((currentItem.stock + inputAmount).toFixed(2));
-      } else {
-        newStock = inputAmount;
-      }
-
-      if (
-        editingStockItem &&
-        editingStockItem.originalName &&
-        editingStockItem.originalName !== name
-      ) {
-        delete updated[editingStockItem.originalName];
-      }
-
-      updated[name] = { stock: newStock, unit: unit || currentItem?.unit || "kg" };
+      if (originalName) delete updated[originalName];
+      updated[name] = { id: savedId, stock: newStock, unit: finalUnit };
       return updated;
     });
 
@@ -403,7 +525,16 @@ export function useMasterCrud({
     notify(`Stok bahan "${name}" berhasil diperbarui di inventaris laboratorium.`);
   }
 
-  function handleDeleteStock(itemNameToDelete: string) {
+  async function handleDeleteStock(itemNameToDelete: string) {
+    const item = labStock[itemNameToDelete];
+    try {
+      if (SpakeApi.hasToken() && item?.id) {
+        await SpakeApi.deleteStock(item.id);
+      }
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Gagal menghapus stok di server.");
+      return;
+    }
     setLabStock((prev) => {
       const updated = { ...prev };
       delete updated[itemNameToDelete];
@@ -454,6 +585,9 @@ export function useMasterCrud({
     editingUser,
     setEditingUser,
     handleSaveUser,
+    handleToggleUserStatus,
+    handleApproveUser,
+    handleRejectUser,
     stockModalOpen,
     setStockModalOpen,
     editingStockItem,

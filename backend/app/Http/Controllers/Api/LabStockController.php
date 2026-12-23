@@ -60,8 +60,11 @@ class LabStockController extends Controller
             'unit' => 'required|string',
         ]);
 
-        $count = LabStock::count() + 1;
-        $id = $request->id ?? sprintf('STK-%03d', $count);
+        // Ambil nomor terbesar yang ada (bukan jumlah baris) agar ID tidak bentrok setelah ada stok yang dihapus
+        $maxNum = LabStock::pluck('id')
+            ->map(fn ($id) => (int)preg_replace('/\D/', '', (string)$id))
+            ->max() ?? 0;
+        $id = $request->id ?? sprintf('STK-%03d', $maxNum + 1);
 
         $stock = LabStock::create([
             'id' => $id,
@@ -99,6 +102,13 @@ class LabStockController extends Controller
                 'status' => 'error',
                 'message' => 'Stok tidak ditemukan.',
             ], 404);
+        }
+
+        if ($request->filled('name') && $request->name !== $stock->name) {
+            $request->validate([
+                'name' => 'string|max:255|unique:lab_stocks,name,' . $stock->id . ',id',
+            ]);
+            $stock->name = $request->name;
         }
 
         if ($request->has('current_stock')) {

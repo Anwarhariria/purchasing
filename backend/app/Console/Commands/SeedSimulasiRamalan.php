@@ -318,8 +318,8 @@ class SeedSimulasiRamalan extends Command
      */
     protected function trainModel(array $dataset): int
     {
-        $forecastUrl = env('FORECAST_SERVICE_URL', 'http://127.0.0.1:8001');
-        $token = env('FORECAST_INTERNAL_TOKEN', 'spake-forecast-internal-secret-key-2026');
+        $forecastUrl = config('services.forecast.url', 'http://127.0.0.1:8001');
+        $token = config('services.forecast.token');
 
         $this->info("Menghubungi {$forecastUrl}/train...");
 
@@ -436,8 +436,8 @@ class SeedSimulasiRamalan extends Command
      */
     protected function generatePredictionsForAllUnits(array $dataset, int $activeModelId): void
     {
-        $forecastUrl = env('FORECAST_SERVICE_URL', 'http://127.0.0.1:8001');
-        $token = env('FORECAST_INTERNAL_TOKEN', 'spake-forecast-internal-secret-key-2026');
+        $forecastUrl = config('services.forecast.url', 'http://127.0.0.1:8001');
+        $token = config('services.forecast.token');
         $nextMonth = now('Asia/Jakarta')->addMonth()->format('Y-m');
         $currentMonth = now('Asia/Jakarta')->format('Y-m');
         $targetPeriods = array_values(array_unique([$nextMonth, '2026-11', $currentMonth, '2026-10']));

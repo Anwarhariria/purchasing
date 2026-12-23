@@ -2,6 +2,7 @@ import { jsPDF } from "jspdf";
 import autoTable, { type UserOptions } from "jspdf-autotable";
 import { money, parseRequestDate, MONTH_NAMES } from "@/lib/utils";
 import type { RequestItem, Status } from "@/types/procurement";
+import { ASAINDO_LOGO_BASE64 } from "./asaindo-logo-base64";
 
 interface JsPDFWithAutoTable extends jsPDF {
   lastAutoTable?: { finalY: number };
@@ -11,7 +12,7 @@ interface JsPDFWithAutoTable extends jsPDF {
  * Konversi angka nominal uang ke kalimat terbilang Rupiah resmi Indonesia.
  * Menangani satuan, belasan, puluhan, ratusan, ribuan, jutaan, miliaran, triliunan.
  */
-export function terbilang(n: number): string {
+function terbilang(n: number): string {
   const angka = Math.floor(Math.abs(n || 0));
   if (angka === 0) return "Nol Rupiah";
 
@@ -98,7 +99,7 @@ function formatIndonesianDate(dateStr?: string): string {
 /**
  * Menggambar 1 lembar halaman Bukti Kas Keluar (BKK) resmi pada objek jsPDF
  */
-export function renderBkkPage(doc: jsPDF, req: RequestItem): void {
+function renderBkkPage(doc: jsPDF, req: RequestItem): void {
   const applyAutoTable = (d: jsPDF, opts: UserOptions) => {
     const fn =
       (autoTable as unknown as { default?: (doc: jsPDF, options: UserOptions) => void }).default ||
@@ -114,37 +115,36 @@ export function renderBkkPage(doc: jsPDF, req: RequestItem): void {
   // ==========================================
   // 1. KOP RESMI KAMPUS / LABORATORIUM
   // ==========================================
-  doc.setFillColor(128, 0, 0); // Maroon #800000
-  doc.roundedRect(14, 12, 17, 17, 2, 2, "F");
-  doc.setTextColor(255, 255, 255);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(9.5);
-  doc.text("ASAI", 22.5, 20.5, { align: "center" });
-  doc.setFontSize(7);
-  doc.text("NDO", 22.5, 24.5, { align: "center" });
-
-  doc.setTextColor(90, 90, 90);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(8);
-  doc.text("YAYASAN PENDIDIKAN ASAINDO NUSANTARA", 35, 15);
+  try {
+    doc.addImage(ASAINDO_LOGO_BASE64, "PNG", 14, 11, 17, 18.5);
+  } catch {
+    doc.setFillColor(128, 0, 0); // Maroon #800000
+    doc.roundedRect(14, 12, 17, 17, 2, 2, "F");
+    doc.setTextColor(255, 255, 255);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9.5);
+    doc.text("ASAI", 22.5, 20.5, { align: "center" });
+    doc.setFontSize(7);
+    doc.text("NDO", 22.5, 24.5, { align: "center" });
+  }
 
   doc.setTextColor(128, 0, 0);
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(13);
-  doc.text("INSTITUT TEKNOLOGI & BISNIS ASAINDO", 35, 20.5);
+  doc.setFontSize(14);
+  doc.text("UNIVERSITAS ASA INDONESIA", 35, 17);
 
   doc.setTextColor(40, 40, 40);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(8.5);
-  doc.text("DIREKTORAT KEUANGAN & PENGELOLAAN ASET - KAS PENGELUARAN", 35, 25);
+  doc.text("DIREKTORAT KEUANGAN & PENGELOLAAN ASET - KAS PENGELUARAN", 35, 22.5);
 
   doc.setTextColor(100, 100, 100);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7.2);
   doc.text(
-    "Kampus Terpadu: Jl. Raya ASAINDO No. 88, Jakarta Timur 13440 | Telp: (021) 8611-2026 | perbendaharaan@asaindo.ac.id",
+    "Kampus Terpadu: Jl. Raya Kalimalang No. 2A, Jakarta Timur 13620 | Telp: (021) 8611-2026 | perbendaharaan@asaindo.ac.id",
     35,
-    29,
+    27.5,
   );
 
   // Garis Kop Ganda
@@ -428,7 +428,7 @@ export function renderBkkPage(doc: jsPDF, req: RequestItem): void {
   doc.setFontSize(6.5);
   doc.setTextColor(140, 140, 140);
   doc.text(
-    "SPAKE ASAINDO - Bukti Kas Keluar Resmi | Cetak otomatis oleh sistem | Rangkap: [1] Keuangan  [2] Pemohon",
+    "SPAKE Universitas Asa Indonesia - Bukti Kas Keluar Resmi | Cetak otomatis oleh sistem | Rangkap: [1] Keuangan  [2] Pemohon",
     14,
     287,
   );

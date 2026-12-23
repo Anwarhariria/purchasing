@@ -10,9 +10,9 @@ export interface ModalKatalogItem {
   harga_acuan: number | string;
 }
 
-export type KatalogSelectResult = ModalKatalogItem | { custom: true; name: string };
+type KatalogSelectResult = ModalKatalogItem | { custom: true; name: string };
 
-export interface KatalogSearchProps {
+interface KatalogSearchProps {
   items: ModalKatalogItem[];
   value?: string;
   onSelect: (item: KatalogSelectResult) => void;

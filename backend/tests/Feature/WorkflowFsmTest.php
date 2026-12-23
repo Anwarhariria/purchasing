@@ -38,7 +38,7 @@ class WorkflowFsmTest extends TestCase
             'menu' => 'Nasi Liwet Solo',
             'academic_importance' => 'Tinggi',
             'price' => 250000,
-            'need_by' => '2026-10-25',
+            'need_by' => now()->addDays(7)->toDateString(),
             'purpose' => 'Praktik nasi liwet',
             'details' => [
                 [
@@ -149,7 +149,7 @@ class WorkflowFsmTest extends TestCase
             'unit_kerja' => 'Sekretariat D3',
             'unit_id' => 'SEKR-D3',
             'price' => 550000,
-            'need_by' => '2026-10-30',
+            'need_by' => now()->addDays(7)->toDateString(),
             'purpose' => 'Kebutuhan cetak ijazah & transkrip',
             'details' => [
                 [

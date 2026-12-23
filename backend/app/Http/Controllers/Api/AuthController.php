@@ -38,6 +38,19 @@ class AuthController extends Controller
             ], 401);
         }
 
+        if ($user->status !== 'Aktif') {
+            if ($user->status === 'Menunggu Persetujuan') {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Akun Anda sedang dalam proses verifikasi & persetujuan oleh Super Admin. Silakan hubungi Administrator Sistem untuk aktivasi akun.',
+                ], 403);
+            }
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Akun Anda sedang dinonaktifkan / ditangguhkan. Silakan hubungi Administrator.',
+            ], 403);
+        }
+
         $token = $user->createToken('auth-token')->plainTextToken;
 
         return response()->json([
@@ -55,6 +68,92 @@ class AuthController extends Controller
                 'status' => $user->status,
             ],
         ]);
+    }
+
+    public function register(Request $request)
+    {
+        $allowedRoles = [
+            'Asdos Kitchen',
+            'Staf Unit',
+            'Koordinator Lab',
+            'Koordinator Unit',
+            'Kaprodi',
+            'Keuangan Kitchen',
+            'Keuangan Umum',
+        ];
+
+        $rules = [
+            'name' => 'required|string|max:255',
+            'email' => 'required|email|unique:users,email|max:255',
+            'password' => 'required|min:4',
+            'role' => ['required', 'string', Rule::in($allowedRoles)],
+            'department' => 'nullable|string|max:255',
+            'unit_id' => 'nullable|string|exists:units,id',
+        ];
+
+        if (in_array($request->role, ['Staf Unit', 'Koordinator Unit'], true)) {
+            $rules['unit_id'] = 'required|string|exists:units,id';
+        }
+
+        $request->validate($rules);
+
+        // Validasi Koordinator Unit ganda
+        if ($request->role === 'Koordinator Unit') {
+            $existing = User::where('role', 'Koordinator Unit')
+                ->where('unit_id', $request->unit_id)
+                ->where('status', '!=', 'Nonaktif')
+                ->exists();
+            if ($existing) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Unit kerja ini sudah memiliki Koordinator Unit aktif atau sedang menunggu persetujuan.',
+                    'errors' => [
+                        'unit_id' => ['Unit kerja ini sudah memiliki Koordinator Unit.'],
+                    ],
+                ], 422);
+            }
+        }
+
+        $department = $request->department;
+        if (empty($department)) {
+            if ($request->unit_id) {
+                $unit = Unit::find($request->unit_id);
+                $department = $unit ? $unit->nama : 'Unit Kerja Kampus';
+            } elseif ($request->role === 'Kaprodi') {
+                $department = 'Program Studi Perhotelan';
+            } elseif ($request->role === 'Keuangan Kitchen') {
+                $department = 'Keuangan Kitchen (Praktikum & Kasbon)';
+            } elseif ($request->role === 'Koordinator Lab') {
+                $department = 'Laboratorium Terpadu Kitchen Perhotelan';
+            } else {
+                $department = 'Laboratorium Dapur & Restoran Perhotelan';
+            }
+        }
+
+        $nextNum = (User::max('id') ?? 0) + 1;
+        $newUser = User::create([
+            'code_id' => sprintf('USR-%03d', $nextNum),
+            'name' => $request->name,
+            'email' => $request->email,
+            'password' => Hash::make($request->password),
+            'role' => $request->role,
+            'unit_id' => $request->unit_id,
+            'department' => $department,
+            'status' => 'Menunggu Persetujuan',
+        ]);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Pendaftaran akun berhasil! Akun Anda sedang menunggu verifikasi & persetujuan (ACC) dari Super Admin sebelum dapat digunakan untuk masuk ke sistem.',
+            'data' => [
+                'id' => $newUser->code_id ?? ('USR-' . $newUser->id),
+                'name' => $newUser->name,
+                'email' => $newUser->email,
+                'role' => $newUser->role,
+                'department' => $newUser->department,
+                'status' => $newUser->status,
+            ],
+        ], 201);
     }
 
     public function me(Request $request)
@@ -77,8 +176,11 @@ class AuthController extends Controller
 
     public function logout(Request $request)
     {
-        if ($request->user()) {
-            $request->user()->currentAccessToken()->delete();
+        // Guard sanctum dibaca manual karena route ini publik: token valid dihapus, token kedaluwarsa diabaikan
+        $user = $request->user('sanctum');
+        $token = $user?->currentAccessToken();
+        if ($token && method_exists($token, 'delete')) {
+            $token->delete();
         }
 
         return response()->json([
@@ -263,7 +365,18 @@ class AuthController extends Controller
             $unit = Unit::find($request->unit_id);
             if ($unit) $targetUser->department = $unit->nama;
         }
-        if ($request->has('status')) $targetUser->status = $request->status;
+        if ($request->has('status')) {
+            if ($targetUser->id === $user->id && $request->status === 'Nonaktif') {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Anda tidak dapat menonaktifkan akun Super Admin Anda sendiri.',
+                ], 422);
+            }
+            $targetUser->status = $request->status;
+            if ($request->status === 'Nonaktif') {
+                $targetUser->tokens()->delete();
+            }
+        }
 
         $targetUser->save();
 
@@ -280,6 +393,126 @@ class AuthController extends Controller
                 'department' => $targetUser->department,
                 'status' => $targetUser->status,
             ],
+        ]);
+    }
+
+    public function toggleUserStatus(Request $request, $id)
+    {
+        $user = $request->user();
+
+        if (!$user || !$user->isSuperAdmin()) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Hanya Super Admin yang berhak mengubah status akun pengguna.',
+            ], 403);
+        }
+
+        $targetUser = User::where('code_id', $id)->orWhere('id', $id)->first();
+        if (!$targetUser) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'User tidak ditemukan.',
+            ], 404);
+        }
+
+        if ($targetUser->id === $user->id) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Anda tidak dapat menangguhkan akun Super Admin Anda sendiri.',
+            ], 422);
+        }
+
+        $newStatus = ($targetUser->status === 'Aktif') ? 'Nonaktif' : 'Aktif';
+        $targetUser->status = $newStatus;
+        $targetUser->save();
+
+        // Jika dinonaktifkan, cabut semua token aktif (force logout)
+        if ($newStatus === 'Nonaktif') {
+            $targetUser->tokens()->delete();
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'message' => "Status akun {$targetUser->name} berhasil diubah menjadi {$newStatus}.",
+            'data' => [
+                'id' => $targetUser->code_id ?? ('USR-' . $targetUser->id),
+                'db_id' => $targetUser->id,
+                'name' => $targetUser->name,
+                'email' => $targetUser->email,
+                'role' => $targetUser->role,
+                'unit_id' => $targetUser->unit_id,
+                'department' => $targetUser->department,
+                'status' => $targetUser->status,
+            ],
+        ]);
+    }
+
+    public function approveUser(Request $request, $id)
+    {
+        $user = $request->user();
+        if (!$user || !$user->isSuperAdmin()) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Hanya Super Admin yang berhak menyetujui pendaftaran pengguna.',
+            ], 403);
+        }
+
+        $targetUser = User::where('code_id', $id)->orWhere('id', $id)->first();
+        if (!$targetUser) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'User tidak ditemukan.',
+            ], 404);
+        }
+
+        $targetUser->status = 'Aktif';
+        $targetUser->save();
+
+        return response()->json([
+            'status' => 'success',
+            'message' => "Pendaftaran akun {$targetUser->name} berhasil disetujui (ACC). Akun kini berstatus Aktif.",
+            'data' => [
+                'id' => $targetUser->code_id ?? ('USR-' . $targetUser->id),
+                'name' => $targetUser->name,
+                'email' => $targetUser->email,
+                'role' => $targetUser->role,
+                'status' => $targetUser->status,
+            ],
+        ]);
+    }
+
+    public function rejectUser(Request $request, $id)
+    {
+        $user = $request->user();
+        if (!$user || !$user->isSuperAdmin()) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Hanya Super Admin yang berhak menolak pendaftaran pengguna.',
+            ], 403);
+        }
+
+        $targetUser = User::where('code_id', $id)->orWhere('id', $id)->first();
+        if (!$targetUser) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'User tidak ditemukan.',
+            ], 404);
+        }
+
+        if ($targetUser->id === $user->id) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Anda tidak dapat menghapus akun Anda sendiri.',
+            ], 422);
+        }
+
+        $name = $targetUser->name;
+        $targetUser->tokens()->delete();
+        $targetUser->delete();
+
+        return response()->json([
+            'status' => 'success',
+            'message' => "Pendaftaran akun {$name} telah ditolak dan dihapus dari sistem.",
         ]);
     }
 }

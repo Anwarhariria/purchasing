@@ -1,6 +1,7 @@
 import { useState, useEffect, type FormEvent } from "react";
 import type { Role, UserAccount } from "@/types/procurement";
-import { SpakeApi } from "@/lib/api-client";
+import { SpakeApi, SESSION_MAX_AGE_MS } from "@/lib/api-client";
+import { toast } from "sonner";
 
 export function useAuthSession(
   users: UserAccount[] = [],
@@ -11,8 +12,8 @@ export function useAuthSession(
   const [currentUser, setCurrentUser] = useState<UserAccount | null>(null);
   const [role, setRole] = useState<Role | null>(null);
 
-  const [loginEmail, setLoginEmail] = useState("asdos@gmail.com");
-  const [loginPassword, setLoginPassword] = useState("123");
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
   const [loginError, setLoginError] = useState("");
 
   useEffect(() => {
@@ -22,7 +23,18 @@ export function useAuthSession(
     try {
       const saved = localStorage.getItem("spake_user");
       const token = localStorage.getItem("spake_token");
-      if (saved && token) {
+      const loginAt = Number(localStorage.getItem("spake_login_at") || 0);
+      const sessionValid = loginAt > 0 && Date.now() - loginAt < SESSION_MAX_AGE_MS - 60_000;
+      if (saved && token && !sessionValid) {
+        // Token sudah kedaluwarsa di server: bersihkan sesi lama tanpa memanggil API (hindari error 401)
+        localStorage.removeItem("spake_user");
+        localStorage.removeItem("spake_role");
+        localStorage.removeItem("spake_token");
+        localStorage.removeItem("spake_login_at");
+        setCurrentUser(null);
+        setRole(null);
+        toast.info("Sesi login Anda telah berakhir. Silakan masuk kembali.", { id: "spake-session" });
+      } else if (saved && token) {
         const parsed = JSON.parse(saved);
         setCurrentUser(parsed);
         if (parsed?.role) setRole(parsed.role as Role);
@@ -54,8 +66,20 @@ export function useAuthSession(
       }
     };
 
+    // Token ditolak server (dicabut / kedaluwarsa) di tengah pemakaian → keluarkan pengguna dengan rapi
+    const handleUnauthorized = () => {
+      setCurrentUser(null);
+      setRole(null);
+      setCurrentView("login");
+      toast.info("Sesi login Anda telah berakhir. Silakan masuk kembali.", { id: "spake-session" });
+    };
+
     window.addEventListener("hashchange", handleHashChange);
-    return () => window.removeEventListener("hashchange", handleHashChange);
+    window.addEventListener("spake:unauthorized", handleUnauthorized);
+    return () => {
+      window.removeEventListener("hashchange", handleHashChange);
+      window.removeEventListener("spake:unauthorized", handleUnauthorized);
+    };
   }, []);
 
   const handleGoToLogin = () => {
@@ -70,24 +94,20 @@ export function useAuthSession(
     handleGoToLogin();
   };
 
+  // Simpan sesi saat pengguna login / berganti peran.
+  // Penghapusan sesi HANYA dilakukan di handleLogout (atau saat token kedaluwarsa di api-client).
+  // Sebelumnya cabang "else" di sini ikut menghapus sesi saat halaman baru dimuat (state awal masih null),
+  // sehingga menekan F5 membuat pengguna langsung keluar.
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      if (currentUser) {
-        localStorage.setItem("spake_user", JSON.stringify(currentUser));
-        localStorage.setItem("spake_role", currentUser.role);
-      } else {
-        localStorage.removeItem("spake_user");
-      }
+    if (typeof window !== "undefined" && currentUser) {
+      localStorage.setItem("spake_user", JSON.stringify(currentUser));
+      localStorage.setItem("spake_role", currentUser.role);
     }
   }, [currentUser]);
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      if (role) {
-        localStorage.setItem("spake_role", role);
-      } else {
-        localStorage.removeItem("spake_role");
-      }
+    if (typeof window !== "undefined" && role) {
+      localStorage.setItem("spake_role", role);
     }
   }, [role]);
 
@@ -129,6 +149,7 @@ export function useAuthSession(
       localStorage.removeItem("spake_user");
       localStorage.removeItem("spake_role");
       localStorage.removeItem("spake_token");
+      localStorage.removeItem("spake_login_at");
       window.location.hash = "";
     }
     setLoginError("");

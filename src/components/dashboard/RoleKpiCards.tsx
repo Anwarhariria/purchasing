@@ -48,6 +48,15 @@ interface RoleKpiCardsProps {
 }
 
 export function RoleKpiCards({ role, roleMetrics, requests, workflow = "A" }: RoleKpiCardsProps) {
+  // Monitoring hanya menghitung pengajuan pada alur yang sedang aktif.
+  const flowRequests = requests.filter((r) =>
+    workflow === "B" ? r.alur === "B" : !r.alur || r.alur === "A",
+  );
+  // Alur B (unit kerja) tidak melewati persetujuan Kaprodi.
+  const flowTahapan = SIKLUS_TAHAPAN.filter(
+    (tahap) => !(workflow === "B" && tahap === "DISETUJUI_KAPRODI"),
+  );
+
   return (
     <>
       <div key={`${role}-${workflow}`} className="mb-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -164,7 +173,7 @@ export function RoleKpiCards({ role, roleMetrics, requests, workflow = "A" }: Ro
               className="animate-slide-up-fade stagger-1"
             />
             <MetricCard
-              label="Perlu Transfer ke Asdos"
+              label={workflow === "B" ? "Perlu Alokasi Dana Belanja" : "Perlu Transfer ke Asdos"}
               value={String(roleMetrics.needTransfer).padStart(2, "0")}
               icon={Clock3}
               kind="danger"
@@ -228,17 +237,22 @@ export function RoleKpiCards({ role, roleMetrics, requests, workflow = "A" }: Ro
             <div>
               <h3 className="text-sm font-extrabold flex items-center gap-2 text-foreground">
                 <Sliders className="size-4 text-primary" />
-                Monitoring 6 Tahapan Siklus Pengadaan Kampus ASAINDO
+                Monitoring {flowTahapan.length} Tahapan Siklus Pengadaan{" "}
+                {workflow === "B" ? "Alur B (Unit Kerja)" : "Alur A (Kitchen)"}
               </h3>
             </div>
             <span className="text-[11px] font-bold text-muted-foreground">
-              Total {requests.length} Permohonan Tercatat
+              Total {flowRequests.length} Permohonan Tercatat
             </span>
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-            {SIKLUS_TAHAPAN.map((tahap, idx) => {
-              const count = requests.filter((r) => r.status === tahap).length;
+          <div
+            className={`grid grid-cols-2 md:grid-cols-3 gap-3 ${
+              workflow === "B" ? "lg:grid-cols-6" : "lg:grid-cols-7"
+            }`}
+          >
+            {flowTahapan.map((tahap, idx) => {
+              const count = flowRequests.filter((r) => r.status === tahap).length;
               return (
                 <div
                   key={tahap}
@@ -256,7 +270,7 @@ export function RoleKpiCards({ role, roleMetrics, requests, workflow = "A" }: Ro
                   <div className="mt-2.5 h-1.5 w-full rounded-full bg-muted overflow-hidden">
                     <div
                       className="h-full bg-primary transition-all duration-700 ease-out"
-                      style={{ width: `${requests.length ? (count / requests.length) * 100 : 0}%` }}
+                      style={{ width: `${flowRequests.length ? (count / flowRequests.length) * 100 : 0}%` }}
                     />
                   </div>
                 </div>

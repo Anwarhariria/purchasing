@@ -56,7 +56,7 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
           className="mx-auto mb-4 h-14 w-14 object-contain"
         />
         <div className="inline-block rounded-full bg-red-50 px-3 py-1 text-xs font-semibold text-red-700">
-          SPAKE • D3 Perhotelan ASAINDO
+          SPAKE • Universitas Asa Indonesia
         </div>
         <h1 className="mt-4 text-xl font-bold tracking-tight text-foreground">
           Terjadi Kendala Memuat Halaman

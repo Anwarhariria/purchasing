@@ -10,6 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { LabStockItem } from "@/types/procurement";
+import { ConfirmModal } from "@/components/modals/ConfirmModal";
 
 const INGREDIENT_MASTER_PRESETS: Record<string, { unit: string; price: number }> = {};
 
@@ -38,10 +39,15 @@ export const StockModal: React.FC<StockModalProps> = ({
   const [searchTerm, setSearchTerm] = useState(initialName);
   const [unit, setUnit] = useState(initialUnit);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const isConfirmedRef = useRef(false);
+  const formRef = useRef<HTMLFormElement>(null);
   const searchContainerRef = useRef<HTMLDivElement>(null);
 
   // Sync state when editingStockItem or open changes
   useEffect(() => {
+    isConfirmedRef.current = false;
+    setConfirmOpen(false);
     if (editingStockItem) {
       setSearchTerm(editingStockItem.name);
       setUnit(editingStockItem.unit);
@@ -52,6 +58,16 @@ export const StockModal: React.FC<StockModalProps> = ({
     }
     setIsDropdownOpen(false);
   }, [editingStockItem, open, labStock]);
+
+  const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!isConfirmedRef.current) {
+      setConfirmOpen(true);
+      return;
+    }
+    isConfirmedRef.current = false;
+    handleSaveStock(e);
+  };
 
   // Click outside to close suggestion dropdown
   useEffect(() => {
@@ -137,7 +153,8 @@ export const StockModal: React.FC<StockModalProps> = ({
         </DialogHeader>
 
         <form
-          onSubmit={handleSaveStock}
+          ref={formRef}
+          onSubmit={onSubmit}
           key={editingStockItem ? editingStockItem.name : "new-stock"}
           className="space-y-4 px-4 sm:px-6 py-4 sm:py-5"
         >
@@ -347,6 +364,25 @@ export const StockModal: React.FC<StockModalProps> = ({
           </div>
         </form>
       </DialogContent>
+
+      <ConfirmModal
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title={editingStockItem ? "Perbarui Stok Bahan Laboratorium?" : "Tambah Stok Bahan Baru?"}
+        description={
+          editingStockItem
+            ? `Apakah Anda yakin ingin memperbarui data stok untuk bahan "${searchTerm}"?`
+            : `Apakah Anda yakin ingin menambahkan bahan "${searchTerm}" ke dalam data stok laboratorium?`
+        }
+        confirmText={editingStockItem ? "Ya, Simpan Perubahan" : "Ya, Tambahkan Stok"}
+        cancelText="Periksa Kembali"
+        variant="primary"
+        onConfirm={() => {
+          setConfirmOpen(false);
+          isConfirmedRef.current = true;
+          formRef.current?.requestSubmit();
+        }}
+      />
     </Dialog>
   );
 };

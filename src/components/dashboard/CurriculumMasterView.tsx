@@ -1,6 +1,8 @@
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Building2, Plus, Trash2, BookOpen, Edit } from "lucide-react";
 import type { StudyProgramData } from "@/types/procurement";
+import { ConfirmModal } from "@/components/modals/ConfirmModal";
 
 interface CurriculumMasterViewProps {
   curriculum: StudyProgramData[];
@@ -27,6 +29,9 @@ export function CurriculumMasterView({
   onOpenEditCourse,
   onDeleteCourse,
 }: CurriculumMasterViewProps) {
+  const [pendingDeleteProdi, setPendingDeleteProdi] = useState<string | null>(null);
+  const [pendingDeleteCourse, setPendingDeleteCourse] = useState<string | null>(null);
+
   const currentSemCourses =
     curriculum
       .find((p) => p.prodiName === adminSelectedProdi)
@@ -47,7 +52,7 @@ export function CurriculumMasterView({
               onClick={onOpenAddProdi}
               className="h-9 gap-1.5 bg-primary text-primary-foreground font-bold text-xs shadow-xs cursor-pointer"
             >
-              <Plus className="size-4" />+ Tambah Prodi Baru
+              <Plus className="size-4" /> Tambah Prodi Baru
             </Button>
           </div>
         </div>
@@ -77,7 +82,7 @@ export function CurriculumMasterView({
           <Button
             variant="outline"
             size="sm"
-            onClick={() => onDeleteProdi(adminSelectedProdi)}
+            onClick={() => setPendingDeleteProdi(adminSelectedProdi)}
             className="h-8 gap-1 text-xs text-rose-600 border-rose-300 hover:bg-rose-50 hover:text-rose-700 font-semibold cursor-pointer"
             title="Hapus Program Studi ini beserta seluruh mata kuliahnya"
           >
@@ -145,7 +150,7 @@ export function CurriculumMasterView({
               onClick={() => onOpenAddCourse(adminSelectedSem)}
               className="h-8 gap-1.5 bg-primary hover:bg-blue-900 text-white text-xs font-bold shadow-xs cursor-pointer"
             >
-              <Plus className="size-3.5" />+ Tambah Mata Kuliah (Sem {adminSelectedSem})
+              <Plus className="size-3.5" /> Tambah Mata Kuliah (Sem {adminSelectedSem})
             </Button>
           </div>
 
@@ -156,27 +161,26 @@ export function CurriculumMasterView({
                 Belum ada mata kuliah praktik terdaftar di Semester {adminSelectedSem}.
               </p>
               <p className="text-[11px] text-muted-foreground mt-1">
-                Klik tombol "+ Tambah Mata Kuliah (Sem {adminSelectedSem})" untuk menambahkan mata
+                Klik tombol "Tambah Mata Kuliah (Sem {adminSelectedSem})" untuk menambahkan mata
                 kuliah praktik baru.
               </p>
             </div>
           ) : (
             <div className="overflow-x-auto rounded-lg border border-border">
-              <table className="w-full min-w-[560px] text-left text-xs">
+              <table className="w-full min-w-[820px] table-fixed text-left text-xs">
                 <thead className="bg-surface text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                   <tr>
-                    <th className="px-4 py-3 w-12 text-center">No</th>
+                    <th className="px-4 py-3 w-14 text-center">No</th>
                     <th className="px-4 py-3">Nama Mata Kuliah Praktik</th>
-                    <th className="px-4 py-3">Jumlah Menu Terdaftar (Dikelola Kaprodi)</th>
-                    <th className="px-4 py-3 text-right">Tindakan Super Admin</th>
+                    <th className="px-4 py-3 w-56">Jumlah Menu Terdaftar (Dikelola Kaprodi)</th>
+                    <th className="px-4 py-3 w-[240px] text-right">Tindakan Super Admin</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {currentSemCourses.map((c, idx) => (
                     <tr
                       key={c.courseName + idx}
-                      className="animate-row-enter hover:bg-surface/60 transition-colors"
-                      style={{ animationDelay: `${idx * 25}ms` }}
+                      className="hover:bg-surface/60 transition-colors"
                     >
                       <td className="px-4 py-3 text-center font-bold text-muted-foreground">
                         {idx + 1}
@@ -193,7 +197,7 @@ export function CurriculumMasterView({
                         </span>
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
+                        <div className="flex flex-wrap items-center justify-end gap-1.5">
                           <Button
                             variant="outline"
                             size="sm"
@@ -205,7 +209,7 @@ export function CurriculumMasterView({
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => onDeleteCourse(c.courseName)}
+                            onClick={() => setPendingDeleteCourse(c.courseName)}
                             className="h-7 text-xs gap-1 font-semibold text-rose-600 hover:bg-rose-50 hover:text-rose-700 border-rose-200 cursor-pointer"
                           >
                             <Trash2 className="size-3" /> Hapus MK
@@ -220,6 +224,40 @@ export function CurriculumMasterView({
           )}
         </div>
       </div>
+
+      {/* MODAL KONFIRMASI HAPUS PRODI */}
+      <ConfirmModal
+        open={Boolean(pendingDeleteProdi)}
+        onOpenChange={(open) => !open && setPendingDeleteProdi(null)}
+        title="Hapus Program Studi?"
+        description={`Apakah Anda yakin ingin menghapus Program Studi "${pendingDeleteProdi}" beserta seluruh data semester dan mata kuliah praktiknya? Tindakan ini tidak dapat dibatalkan.`}
+        confirmText="Ya, Hapus Prodi"
+        cancelText="Batal"
+        variant="danger"
+        onConfirm={() => {
+          if (pendingDeleteProdi) {
+            onDeleteProdi(pendingDeleteProdi);
+            setPendingDeleteProdi(null);
+          }
+        }}
+      />
+
+      {/* MODAL KONFIRMASI HAPUS MATA KULIAH */}
+      <ConfirmModal
+        open={Boolean(pendingDeleteCourse)}
+        onOpenChange={(open) => !open && setPendingDeleteCourse(null)}
+        title="Hapus Mata Kuliah Praktik?"
+        description={`Apakah Anda yakin ingin menghapus mata kuliah "${pendingDeleteCourse}" dari ${adminSelectedProdi} (Semester ${adminSelectedSem})?`}
+        confirmText="Ya, Hapus Mata Kuliah"
+        cancelText="Batal"
+        variant="danger"
+        onConfirm={() => {
+          if (pendingDeleteCourse) {
+            onDeleteCourse(pendingDeleteCourse);
+            setPendingDeleteCourse(null);
+          }
+        }}
+      />
     </div>
   );
 }

@@ -52,9 +52,24 @@ class NotificationController extends Controller
         ]);
     }
 
-    public function markAsRead($id)
+    /**
+     * Batasi ke notifikasi milik user ini + pengumuman untuk perannya/semua (sama dengan index()).
+     */
+    protected function scopeForUser($query, $user)
     {
-        $notif = Notification::find($id);
+        return $query->where(function ($q) use ($user) {
+            $q->where('user_id', $user->id)
+              ->orWhere(function ($sub) use ($user) {
+                  $sub->whereNull('user_id')
+                      ->whereIn('target_role', [$user->role, 'Semua']);
+              });
+        });
+    }
+
+    public function markAsRead(Request $request, $id)
+    {
+        $user = $request->user();
+        $notif = $this->scopeForUser(Notification::where('id', $id), $user)->first();
 
         if (!$notif) {
             return response()->json([
@@ -75,21 +90,17 @@ class NotificationController extends Controller
 
     public function markAllAsRead(Request $request)
     {
-        $role = $request->input('role');
-        $query = Notification::query();
-
-        if ($role && $role !== 'Super Admin') {
-            $query->where(function ($q) use ($role) {
-                $q->where('target_role', $role)
-                  ->orWhere('target_role', 'Semua');
-            });
-        }
-
-        $query->update(['read' => true]);
+        $user = $request->user();
+        // Sebelumnya hanya mencocokkan target_role, sehingga notifikasi pribadi (user_id terisi, target_role kosong)
+        // tidak pernah ditandai dibaca. Sekarang memakai cakupan yang sama dengan daftar notifikasi user.
+        $updated = $this->scopeForUser(Notification::query(), $user)
+            ->where('read', false)
+            ->update(['read' => true]);
 
         return response()->json([
             'status' => 'success',
             'message' => 'Semua notifikasi ditandai telah dibaca.',
+            'updated' => $updated,
         ]);
     }
 }

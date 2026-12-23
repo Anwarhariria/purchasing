@@ -2,6 +2,8 @@ import React from "react";
 import { Button } from "@/components/ui/button";
 import { Menu, Bell, LogOut, ArrowRight } from "lucide-react";
 import type { Role, UserAccount, NotificationItem } from "@/types/procurement";
+import { SpakeApi } from "@/lib/api-client";
+import { toast } from "sonner";
 
 interface DashboardHeaderProps {
   setMobileOpen: (v: boolean) => void;
@@ -92,13 +94,14 @@ export function DashboardHeader({
                     size="sm"
                     className="h-6 px-1.5 text-[10px] text-muted-foreground hover:text-foreground cursor-pointer"
                     onClick={() => {
-                      setNotifications((prev) =>
-                        prev.map((n) =>
-                          n.targetRole === role || n.targetRole === "Semua"
-                            ? { ...n, read: true }
-                            : n,
-                        ),
-                      );
+                      // Semua notifikasi yang tampil (pribadi + pengumuman peran) ditandai dibaca,
+                      // lalu disimpan ke server agar tidak muncul lagi setelah dimuat ulang.
+                      setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+                      if (SpakeApi.hasToken()) {
+                        SpakeApi.markAllNotificationsRead().catch(() => {
+                          toast.error("Gagal menyimpan status notifikasi ke server.");
+                        });
+                      }
                     }}
                   >
                     Tandai Dibaca
@@ -136,6 +139,14 @@ export function DashboardHeader({
                           onClick={() => {
                             setSelectedId(n.requestId!);
                             setNotificationsOpen(false);
+                            if (!n.read) {
+                              setNotifications((prev) =>
+                                prev.map((x) => (x.id === n.id ? { ...x, read: true } : x)),
+                              );
+                              if (SpakeApi.hasToken()) {
+                                SpakeApi.markNotificationRead(n.id).catch(() => undefined);
+                              }
+                            }
                           }}
                           className="mt-2 text-[10px] font-bold text-primary hover:underline flex items-center gap-1 cursor-pointer"
                         >

@@ -42,18 +42,18 @@ interface StatCardProps {
 }
 
 function StatCard({ label, value, tone = "normal" }: StatCardProps) {
-  let valueColor = "text-slate-900 dark:text-white";
+  let valueColor = "text-slate-900";
   if (value > 0) {
     if (tone === "amber") {
-      valueColor = "text-amber-600 dark:text-amber-400";
+      valueColor = "text-amber-600";
     } else if (tone === "rose") {
-      valueColor = "text-rose-600 dark:text-rose-400";
+      valueColor = "text-rose-600";
     }
   }
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900 flex flex-col justify-between">
-      <span className="text-[13px] sm:text-sm font-medium text-slate-500 dark:text-slate-400">
+    <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs flex flex-col justify-between">
+      <span className="text-[13px] sm:text-sm font-medium text-slate-500">
         {label}
       </span>
       <div className={`mt-2 text-2xl sm:text-[26px] font-bold tracking-tight ${valueColor}`}>
@@ -202,17 +202,19 @@ export function BukuKasbonView({ requests, role, currentUser, notify }: BukuKasb
   const [activeAsdosUsers, setActiveAsdosUsers] = useState<string[]>([]);
 
   useEffect(() => {
-    SpakeApi.getUsers()
-      .then((res) => {
-        if (res?.data && Array.isArray(res.data)) {
-          const names = (res.data as UserAccount[])
-            .filter((u) => u.role === "Asdos Kitchen" && u.status === "Aktif")
-            .map((u) => u.name);
-          setActiveAsdosUsers(names);
-        }
-      })
-      .catch(() => {});
-  }, []);
+    if (role === "Super Admin") {
+      SpakeApi.getUsers()
+        .then((res) => {
+          if (res?.data && Array.isArray(res.data)) {
+            const names = (res.data as UserAccount[])
+              .filter((u) => u.role === "Asdos Kitchen" && u.status === "Aktif")
+              .map((u) => u.name);
+            setActiveAsdosUsers(names);
+          }
+        })
+        .catch(() => {});
+    }
+  }, [role]);
 
   // Daftar nama unik Asdos dari data pengajuan dan akun Asdos aktif
   const asdosList = useMemo(() => {
@@ -503,10 +505,10 @@ export function BukuKasbonView({ requests, role, currentUser, notify }: BukuKasb
   return (
     <div className="space-y-6">
       {/* HEADER & FORMULA BANNER */}
-      <div className="rounded-2xl border border-rose-200/60 bg-gradient-to-r from-rose-50/80 via-amber-50/50 to-orange-50/60 p-5 dark:border-rose-900/40 dark:from-rose-950/20 dark:via-amber-950/10 dark:to-orange-950/20">
+      <div className="rounded-2xl border border-rose-200/60 bg-gradient-to-r from-rose-50/80 via-amber-50/50 to-orange-50/60 p-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <h2 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">
+            <h2 className="text-2xl font-black tracking-tight text-slate-900">
               {isPemohon && currentUser
                 ? `Buku Kasbon Pribadi: ${currentUser.name}`
                 : "Buku Kasbon & Pelunasan Tombok Asdos"}
@@ -520,7 +522,7 @@ export function BukuKasbonView({ requests, role, currentUser, notify }: BukuKasb
               onClick={() => {
                 notify("Mengekspor Buku Kasbon Asdos ke format Excel (.xlsx)...");
               }}
-              className="gap-2 border-slate-300 bg-white shadow-sm hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800"
+              className="gap-2 border-slate-300 bg-white text-slate-700 shadow-sm hover:bg-slate-50"
             >
               <Download className="h-4 w-4 text-emerald-600" />
               Ekspor Buku Kasbon
@@ -550,7 +552,7 @@ export function BukuKasbonView({ requests, role, currentUser, notify }: BukuKasb
             placeholder="Cari nama Asisten Dosen..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-4 text-sm text-slate-800 placeholder-slate-400 transition-colors focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-500/20 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
+            className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-4 text-sm text-slate-800 placeholder-slate-400 transition-colors focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-500/20"
           />
         </div>
 
@@ -559,7 +561,7 @@ export function BukuKasbonView({ requests, role, currentUser, notify }: BukuKasb
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition-colors focus:border-rose-500 focus:outline-none dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
+            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition-colors focus:border-rose-500 focus:outline-none"
           >
             <option value="Semua Status">Semua Status Kasbon</option>
             <option value="Menunggu Setoran">Menunggu Setoran Kembalian</option>
@@ -570,9 +572,9 @@ export function BukuKasbonView({ requests, role, currentUser, notify }: BukuKasb
       </div>
 
       {/* TABEL BUKU KASBON PER ASDOS */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <div className="border-b border-slate-100 bg-slate-50/70 px-5 py-3.5 dark:border-slate-800/80 dark:bg-slate-900/80 flex items-center justify-between">
-          <h3 className="font-bold text-slate-800 dark:text-white text-sm">
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="border-b border-slate-100 bg-slate-50/70 px-5 py-3.5 flex items-center justify-between">
+          <h3 className="font-bold text-slate-800 text-sm">
             Buku Kasbon Asdos (Rekapitulasi Akumulatif)
           </h3>
           <span className="text-xs text-slate-500 font-medium">
@@ -581,27 +583,27 @@ export function BukuKasbonView({ requests, role, currentUser, notify }: BukuKasb
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50/50 text-xs font-bold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-950/50">
+          <table className="w-full min-w-[1240px] table-fixed text-left text-sm bg-white">
+            <thead className="border-b border-slate-200 bg-slate-50/50 text-xs font-bold uppercase tracking-wider text-slate-500">
               <tr>
-                <th className="px-5 py-3.5">Asisten Dosen (Kitchen)</th>
-                <th className="px-4 py-3.5 text-right">Dana Diterima (Rp)</th>
-                <th className="px-4 py-3.5 text-right">Belanja Riil (Rp)</th>
-                <th className="px-4 py-3.5 text-right">Sisa Kas Belum Disetor</th>
-                <th className="px-4 py-3.5 text-right">Tombok Carry-Over</th>
-                <th className="px-4 py-3.5 text-center">Status Kasbon</th>
-                <th className="px-5 py-3.5 text-right">Aksi</th>
+                <th className="px-5 py-3.5 w-[240px]">Asisten Dosen (Kitchen)</th>
+                <th className="px-4 py-3.5 w-[130px] text-right">Dana Diterima (Rp)</th>
+                <th className="px-4 py-3.5 w-[130px] text-right">Belanja Riil (Rp)</th>
+                <th className="px-4 py-3.5 w-[150px] text-right">Sisa Kas Belum Disetor</th>
+                <th className="px-4 py-3.5 w-[140px] text-right">Tombok Carry-Over</th>
+                <th className="px-4 py-3.5 w-[190px] text-center">Status Kasbon</th>
+                <th className="px-5 py-3.5 w-[260px] text-right">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            <tbody className="divide-y divide-slate-100 bg-white">
               {filteredSummaries.map((summary) => (
                 <tr
                   key={summary.asdosName}
-                  className="transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
+                  className="transition-colors hover:bg-slate-50/80"
                 >
-                  <td className="px-5 py-4 font-semibold text-slate-900 dark:text-white">
+                  <td className="px-5 py-4 font-semibold text-slate-900">
                     <div className="flex items-center gap-2.5">
-                      <div className="h-8 w-8 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 font-bold flex items-center justify-center text-xs">
+                      <div className="h-8 w-8 rounded-full bg-rose-100 text-rose-700 font-bold flex items-center justify-center text-xs">
                         {summary.asdosName.charAt(0)}
                       </div>
                       <div>
@@ -612,42 +614,42 @@ export function BukuKasbonView({ requests, role, currentUser, notify }: BukuKasb
                       </div>
                     </div>
                   </td>
-                  <td className="px-4 py-4 text-right font-medium text-slate-700 dark:text-slate-300">
+                  <td className="px-4 py-4 text-right font-medium text-slate-700">
                     {money(summary.totalReceived)}
                   </td>
-                  <td className="px-4 py-4 text-right font-medium text-slate-700 dark:text-slate-300">
+                  <td className="px-4 py-4 text-right font-medium text-slate-700">
                     {money(summary.totalSpent)}
                   </td>
-                  <td className="px-4 py-4 text-right font-bold text-amber-600 dark:text-amber-400">
+                  <td className="px-4 py-4 text-right font-bold text-amber-600">
                     {summary.refundRemaining > 0 ? money(summary.refundRemaining) : "—"}
                   </td>
-                  <td className="px-4 py-4 text-right font-bold text-rose-600 dark:text-rose-400">
+                  <td className="px-4 py-4 text-right font-bold text-rose-600">
                     {summary.deficitCarryOver > 0 ? money(summary.deficitCarryOver) : "—"}
                   </td>
                   <td className="px-4 py-4 text-center">
                     {summary.status === "Menunggu Setoran" && (
-                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
+                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-700">
                         <AlertTriangle className="h-3 w-3" /> Menunggu Setoran
                       </span>
                     )}
                     {summary.status === "Carry-Over Berikutnya" && (
-                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-rose-100 px-2.5 py-1 text-xs font-bold text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
+                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-rose-100 px-2.5 py-1 text-xs font-bold text-rose-700">
                         <ArrowUpRight className="h-3 w-3" /> Tombok Carry-Over
                       </span>
                     )}
                     {summary.status === "Lunas" && (
-                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-700">
                         <CheckCircle2 className="h-3 w-3" /> Saldo Bersih (Lunas)
                       </span>
                     )}
                   </td>
                   <td className="px-5 py-4 text-right">
-                    <div className="flex items-center justify-end gap-2">
+                    <div className="flex flex-wrap items-center justify-end gap-2">
                       <Button
                         variant="outline"
                         size="sm"
                         onClick={() => setSelectedAsdosDetail(summary.asdosName)}
-                        className="h-8 gap-1.5 text-xs text-slate-700 dark:text-slate-200"
+                        className="h-8 gap-1.5 text-xs text-slate-700 border-slate-200 bg-white hover:bg-slate-50"
                       >
                         <History className="h-3.5 w-3.5 text-slate-500" />
                         Riwayat
@@ -697,14 +699,14 @@ export function BukuKasbonView({ requests, role, currentUser, notify }: BukuKasb
       {/* MODAL RIWAYAT TRANSAKSI PER ASDOS */}
       {selectedAsdosDetail && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in-0">
-          <div className="w-full max-w-4xl max-h-[85vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-4 dark:border-slate-800">
+          <div className="w-full max-w-4xl max-h-[85vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
               <div className="flex items-center gap-3">
-                <div className="rounded-xl bg-rose-500/10 p-2.5 text-rose-600 dark:text-rose-400">
+                <div className="rounded-xl bg-rose-500/10 p-2.5 text-rose-600">
                   <History className="h-6 w-6" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-black text-slate-900 dark:text-white">
+                  <h3 className="text-lg font-black text-slate-900">
                     Buku Kasbon: {selectedAsdosDetail}
                   </h3>
                   <p className="text-xs text-slate-500">
@@ -730,32 +732,32 @@ export function BukuKasbonView({ requests, role, currentUser, notify }: BukuKasb
                 </div>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead className="border-b border-slate-200 bg-slate-50 text-xs font-bold uppercase text-slate-500 dark:border-slate-800 dark:bg-slate-950">
+                  <table className="w-full min-w-[880px] table-fixed text-left text-sm">
+                    <thead className="border-b border-slate-200 bg-slate-50 text-xs font-bold uppercase text-slate-500">
                       <tr>
                         <th className="px-4 py-3">Kode & Menu</th>
-                        <th className="px-3 py-3">Tanggal</th>
-                        <th className="px-3 py-3 text-right">Dana Cair</th>
-                        <th className="px-3 py-3 text-right">Belanja Riil</th>
-                        <th className="px-3 py-3 text-right">Selisih</th>
-                        <th className="px-3 py-3 text-center">Status</th>
-                        <th className="px-3 py-3 text-center">Bukti Bon</th>
+                        <th className="px-3 py-3 w-28">Tanggal</th>
+                        <th className="px-3 py-3 w-28 text-right">Dana Cair</th>
+                        <th className="px-3 py-3 w-28 text-right">Belanja Riil</th>
+                        <th className="px-3 py-3 w-28 text-right">Selisih</th>
+                        <th className="px-3 py-3 w-40 text-center">Status</th>
+                        <th className="px-3 py-3 w-32 text-center">Bukti Bon</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    <tbody className="divide-y divide-slate-100">
                       {selectedAsdosTransactions.map((tx) => (
-                        <tr key={tx.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                          <td className="px-4 py-3 font-semibold text-slate-900 dark:text-white">
-                            <span className="font-mono text-xs text-rose-600 dark:text-rose-400 block">
+                        <tr key={tx.id} className="hover:bg-slate-50">
+                          <td className="px-4 py-3 font-semibold text-slate-900">
+                            <span className="font-mono text-xs text-rose-600 block">
                               {tx.requestId}
                             </span>
                             {tx.menuItem}
                           </td>
                           <td className="px-3 py-3 text-xs text-slate-500">{tx.date}</td>
-                          <td className="px-3 py-3 text-right font-medium text-slate-700 dark:text-slate-300">
+                          <td className="px-3 py-3 text-right font-medium text-slate-700">
                             {money(tx.danaDiterima)}
                           </td>
-                          <td className="px-3 py-3 text-right font-medium text-slate-700 dark:text-slate-300">
+                          <td className="px-3 py-3 text-right font-medium text-slate-700">
                             {tx.actualSpent > 0 ? money(tx.actualSpent) : "Belum Belanja"}
                           </td>
                           <td className="px-3 py-3 text-right font-bold">
@@ -814,14 +816,14 @@ export function BukuKasbonView({ requests, role, currentUser, notify }: BukuKasb
       {/* MODAL CATAT SETORAN KEMBALIAN KASBON */}
       {settlementModalAsdos && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in-0">
-          <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+          <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="rounded-xl bg-emerald-500/10 p-2 text-emerald-600">
                   <HandCoins className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-slate-900 dark:text-white">
+                  <h3 className="font-bold text-slate-900">
                     Catat Setoran Kembalian Kasbon
                   </h3>
                   <p className="text-xs text-slate-500">{settlementModalAsdos.asdosName}</p>
@@ -838,7 +840,7 @@ export function BukuKasbonView({ requests, role, currentUser, notify }: BukuKasb
             </div>
 
             <div className="mt-4 space-y-4">
-              <div className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+              <div className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">
                 Sisa kembalian yang harus disetorkan Asdos ke Keuangan saat ini:{" "}
                 <strong className="text-sm font-bold block mt-0.5">
                   {money(settlementModalAsdos.refundRemaining)}
@@ -846,18 +848,18 @@ export function BukuKasbonView({ requests, role, currentUser, notify }: BukuKasb
               </div>
 
               {formError && (
-                <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/20 dark:text-rose-300">
+                <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
                   {formError}
                 </div>
               )}
 
               {/* Dropdown Pengajuan */}
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Pengajuan Alur A (PR) yang Disetor <span className="text-red-500">*</span>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Pengajuan Alur A (PR) yang Disetor
                 </label>
                 {eligibleRequests.length === 0 ? (
-                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/20 dark:text-amber-300">
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
                     Tidak ada pengajuan Alur A dengan sisa kasbon yang menunggu setoran untuk Asdos
                     ini.
                   </div>
@@ -872,7 +874,7 @@ export function BukuKasbonView({ requests, role, currentUser, notify }: BukuKasb
                         setSettleAmount(getRequestSisa(req));
                       }
                     }}
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-medium dark:border-slate-700 dark:bg-slate-800 focus:outline-hidden focus:ring-2 focus:ring-emerald-500/20"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-emerald-500/20"
                   >
                     {eligibleRequests.map((req) => {
                       const sisa = getRequestSisa(req);
@@ -887,25 +889,25 @@ export function BukuKasbonView({ requests, role, currentUser, notify }: BukuKasb
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Nominal Disetor (Rp) <span className="text-red-500">*</span>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Nominal Disetor (Rp)
                 </label>
                 <input
                   type="number"
-                  value={settleAmount}
-                  onChange={(e) => setSettleAmount(Number(e.target.value))}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold dark:border-slate-700 dark:bg-slate-800"
+                  value={settleAmount || ""}
+                  onChange={(e) => setSettleAmount(Number(e.target.value) || 0)}
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-800"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Metode Pengembalian
                 </label>
                 <select
                   value={settleMethod}
                   onChange={(e) => setSettleMethod(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800"
                 >
                   <option value="Transfer Rekening Kas Kampus">
                     Transfer Rekening Kas Kampus (BCA / Mandiri)
@@ -917,7 +919,7 @@ export function BukuKasbonView({ requests, role, currentUser, notify }: BukuKasb
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
                   No. Bukti / Referensi Setor (Opsional)
                 </label>
                 <input
@@ -925,16 +927,16 @@ export function BukuKasbonView({ requests, role, currentUser, notify }: BukuKasb
                   placeholder="Contoh: REF-BCA-20261009-01 atau KWT-KASIR-009"
                   value={settleRefNo}
                   onChange={(e) => setSettleRefNo(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800"
                 />
               </div>
 
               {/* Area Unggah Bukti Setor */}
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Bukti Setor Sisa Kasbon <span className="text-red-500">*</span>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Bukti Setor Sisa Kasbon
                 </label>
-                <div className="rounded-xl border border-dashed border-slate-300 p-4 text-center dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/40">
+                <div className="rounded-xl border border-dashed border-slate-300 p-4 text-center bg-slate-50/50">
                   <input
                     ref={fileInputRef}
                     type="file"
@@ -944,11 +946,11 @@ export function BukuKasbonView({ requests, role, currentUser, notify }: BukuKasb
                     onChange={handleFileChange}
                   />
                   {buktiSetorFile ? (
-                    <div className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-left">
+                    <div className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-left">
                       <div className="flex items-center gap-2 min-w-0">
-                        <FileCheck className="h-5 w-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <FileCheck className="h-5 w-5 text-emerald-600 shrink-0" />
                         <div className="min-w-0">
-                          <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                          <p className="text-xs font-bold text-slate-900 truncate">
                             {buktiSetorFile.name}
                           </p>
                           <p className="text-[10px] text-muted-foreground">
@@ -966,7 +968,7 @@ export function BukuKasbonView({ requests, role, currentUser, notify }: BukuKasb
                             fileInputRef.current.value = "";
                           }
                         }}
-                        className="h-7 w-7 text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 p-0 cursor-pointer"
+                        className="h-7 w-7 text-rose-600 hover:text-rose-700 hover:bg-rose-50 p-0 cursor-pointer"
                         title="Hapus berkas"
                       >
                         <X className="h-4 w-4" />
@@ -1028,14 +1030,14 @@ export function BukuKasbonView({ requests, role, currentUser, notify }: BukuKasb
       {/* MODAL GANTI LANGSUNG TOMBOK (KHUSUS KEUANGAN KITCHEN) */}
       {gantiLangsungAsdos && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in-0">
-          <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+          <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="rounded-xl bg-emerald-500/10 p-2 text-emerald-600">
                   <HandCoins className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-slate-900 dark:text-white">
+                  <h3 className="font-bold text-slate-900">
                     Ganti Langsung Tombok Kasbon
                   </h3>
                   <p className="text-xs text-slate-500">{gantiLangsungAsdos.asdosName}</p>
@@ -1052,11 +1054,11 @@ export function BukuKasbonView({ requests, role, currentUser, notify }: BukuKasb
             </div>
 
             <form onSubmit={handleConfirmGantiLangsung} className="mt-4 space-y-4">
-              <div className="rounded-xl bg-emerald-50 p-3.5 text-xs text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200 border border-emerald-200/60 dark:border-emerald-800">
-                <span className="text-slate-600 dark:text-emerald-300">
+              <div className="rounded-xl bg-emerald-50 p-3.5 text-xs text-emerald-900 border border-emerald-200/60">
+                <span className="text-slate-600">
                   Total tombok kasbon Asdos yang diganti langsung:
                 </span>
-                <strong className="text-base font-black block mt-0.5 text-emerald-700 dark:text-emerald-300">
+                <strong className="text-base font-black block mt-0.5 text-emerald-700">
                   {money(totalTombokNominal)}
                 </strong>
                 <span className="text-[11px] text-muted-foreground block mt-1">
@@ -1065,33 +1067,33 @@ export function BukuKasbonView({ requests, role, currentUser, notify }: BukuKasb
               </div>
 
               {gantiError && (
-                <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/20 dark:text-rose-300">
+                <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
                   {gantiError}
                 </div>
               )}
 
               {/* DAFTAR PR ASAL TOMBOK */}
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                   Daftar Pengajuan (PR) Asal Tombok:
                 </label>
                 {pendingTombokList.length === 0 ? (
-                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/20 dark:text-amber-300">
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
                     Tidak ada tombok tertunda untuk Asdos ini.
                   </div>
                 ) : (
-                  <div className="rounded-xl border border-slate-200 bg-slate-50/50 dark:border-slate-800 dark:bg-slate-950/50 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden text-xs">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/50 divide-y divide-slate-100 overflow-hidden text-xs">
                     {pendingTombokList.map(({ request: req, amount }) => (
                       <div key={req.id} className="p-3 flex items-center justify-between">
                         <div>
-                          <div className="font-bold text-slate-800 dark:text-slate-200">
+                          <div className="font-bold text-slate-800">
                             {req.id} — {req.menu || req.item || "Praktikum Masak"}
                           </div>
                           <div className="text-[11px] text-slate-500">
                             {req.course || req.department || "Lab Kitchen"} • {req.date}
                           </div>
                         </div>
-                        <div className="text-right font-black text-rose-600 dark:text-rose-400">
+                        <div className="text-right font-black text-rose-600">
                           {money(amount)}
                         </div>
                       </div>
@@ -1102,10 +1104,10 @@ export function BukuKasbonView({ requests, role, currentUser, notify }: BukuKasb
 
               {/* INPUT UNGGAH BUKTI TRANSFER */}
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Unggah Bukti Transfer / Slip Giro <span className="text-red-500">*</span>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Unggah Bukti Transfer / Slip Giro
                 </label>
-                <div className="rounded-xl border border-dashed border-slate-300 p-4 text-center dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/40">
+                <div className="rounded-xl border border-dashed border-slate-300 p-4 text-center bg-slate-50/50">
                   <input
                     ref={gantiFileInputRef}
                     type="file"
@@ -1119,11 +1121,11 @@ export function BukuKasbonView({ requests, role, currentUser, notify }: BukuKasb
                     }}
                   />
                   {buktiGantiFile ? (
-                    <div className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-left">
+                    <div className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-left">
                       <div className="flex items-center gap-2 min-w-0">
-                        <FileCheck className="h-5 w-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <FileCheck className="h-5 w-5 text-emerald-600 shrink-0" />
                         <div className="min-w-0">
-                          <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                          <p className="text-xs font-bold text-slate-900 truncate">
                             {buktiGantiFile.name}
                           </p>
                           <p className="text-[10px] text-muted-foreground">
@@ -1141,7 +1143,7 @@ export function BukuKasbonView({ requests, role, currentUser, notify }: BukuKasb
                             gantiFileInputRef.current.value = "";
                           }
                         }}
-                        className="h-7 w-7 text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 p-0 cursor-pointer"
+                        className="h-7 w-7 text-rose-600 hover:text-rose-700 hover:bg-rose-50 p-0 cursor-pointer"
                         title="Hapus berkas"
                       >
                         <X className="h-4 w-4" />
@@ -1167,18 +1169,18 @@ export function BukuKasbonView({ requests, role, currentUser, notify }: BukuKasb
 
               {/* CATATAN (OPSIONAL) */}
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Catatan / Nomor Referensi Bank (Opsional)
                 </label>
                 <textarea
                   value={catatanGanti}
                   onChange={(e) => setCatatanGanti(e.target.value)}
                   placeholder="Contoh: Transfer via BCA Ref: TRF-2026-9912..."
-                  className="w-full rounded-xl border border-slate-300 p-2.5 text-xs dark:border-slate-700 dark:bg-slate-800 focus:outline-hidden focus:ring-2 focus:ring-emerald-500/20 min-h-16"
+                  className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-emerald-500/20 min-h-16"
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
                 <Button
                   type="button"
                   variant="outline"

@@ -25,6 +25,7 @@ class DatabaseSeeder extends Seeder
             ['id' => 'SEKR-S1', 'nama' => 'Sekretariat S1 Terapan Perhotelan', 'kode' => 'SEKR-S1'],
             ['id' => 'SEKR-S2', 'nama' => 'Sekretariat S2 Terapan Pariwisata', 'kode' => 'SEKR-S2'],
             ['id' => 'SEKR-D3', 'nama' => 'Sekretariat D3 Perhotelan', 'kode' => 'SEKR-D3'],
+            ['id' => 'SEKR-D1', 'nama' => 'Sekretariat D1 Perhotelan', 'kode' => 'SEKR-D1'],
             ['id' => 'LSP', 'nama' => 'Lembaga Sertifikasi Profesi', 'kode' => 'LSP'],
         ];
         foreach ($units as $u) {
@@ -67,7 +68,7 @@ class DatabaseSeeder extends Seeder
                 'email' => 'kaprodi@gmail.com',
                 'password' => Hash::make('123'),
                 'role' => 'Kaprodi',
-                'department' => 'Program Studi D3 Perhotelan',
+                'department' => 'Program Studi Perhotelan',
                 'status' => 'Aktif',
             ],
             [

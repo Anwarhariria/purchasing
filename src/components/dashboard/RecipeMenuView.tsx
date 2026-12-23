@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { BookOpen, Utensils, Edit, Trash2 } from "lucide-react";
 import { money } from "@/lib/utils";
 import type { StudyProgramData, MenuItemRecipe } from "@/types/procurement";
+import { ConfirmModal } from "@/components/modals/ConfirmModal";
 
 interface RecipeMenuViewProps {
   curriculum: StudyProgramData[];
@@ -32,6 +34,7 @@ export function RecipeMenuView({
       ?.semesters.find((s) => s.semester === kaprodiSelectedSem)?.courses || [];
 
   const activeCourseObj = courses.find((c) => c.courseName === kaprodiSelectedCourse) || courses[0];
+  const [pendingDeleteMenu, setPendingDeleteMenu] = useState<{ courseName: string; menuName: string } | null>(null);
 
   return (
     <div className="space-y-6">
@@ -206,7 +209,10 @@ export function RecipeMenuView({
                               variant="outline"
                               size="sm"
                               onClick={() =>
-                                onDeleteMenu(activeCourseObj.courseName, menu.menuName)
+                                setPendingDeleteMenu({
+                                  courseName: activeCourseObj.courseName,
+                                  menuName: menu.menuName,
+                                })
                               }
                               className="h-8 gap-1 text-xs font-semibold text-[#0f172a] border-slate-300 hover:bg-slate-100 hover:text-black cursor-pointer"
                             >
@@ -218,14 +224,14 @@ export function RecipeMenuView({
 
                         {/* Rincian Bahan */}
                         <div className="mt-3 overflow-x-auto">
-                          <table className="w-full min-w-[500px] text-left text-xs">
+                          <table className="w-full min-w-[500px] table-fixed text-left text-xs">
                             <thead className="bg-surface text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                               <tr>
                                 <th className="px-3 py-2 w-10 text-center">No</th>
-                                <th className="px-3 py-2">Nama Bahan Masakan</th>
-                                <th className="px-3 py-2">Takaran Butuh (Standar Resep)</th>
-                                <th className="px-3 py-2">Estimasi Harga Satuan</th>
-                                <th className="px-3 py-2 text-right">Subtotal</th>
+                                <th className="px-3 py-2 w-[40%]">Nama Bahan Masakan</th>
+                                <th className="px-3 py-2 w-[25%]">Takaran Butuh (Standar Resep)</th>
+                                <th className="px-3 py-2 w-[20%]">Estimasi Harga Satuan</th>
+                                <th className="px-3 py-2 w-[15%] text-right">Subtotal</th>
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-border/60">
@@ -260,6 +266,23 @@ export function RecipeMenuView({
           )}
         </div>
       </div>
+
+      {/* MODAL KONFIRMASI HAPUS MENU HIDANGAN */}
+      <ConfirmModal
+        open={Boolean(pendingDeleteMenu)}
+        onOpenChange={(open) => !open && setPendingDeleteMenu(null)}
+        title="Hapus Menu Hidangan Praktik?"
+        description={`Apakah Anda yakin ingin menghapus hidangan "${pendingDeleteMenu?.menuName}" dari mata kuliah ${pendingDeleteMenu?.courseName}? Seluruh daftar takaran bahan baku resep ini akan dihapus.`}
+        confirmText="Ya, Hapus Menu"
+        cancelText="Batal"
+        variant="danger"
+        onConfirm={() => {
+          if (pendingDeleteMenu) {
+            onDeleteMenu(pendingDeleteMenu.courseName, pendingDeleteMenu.menuName);
+            setPendingDeleteMenu(null);
+          }
+        }}
+      />
     </div>
   );
 }

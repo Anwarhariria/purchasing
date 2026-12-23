@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Curriculum;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class CurriculumController extends Controller
 {
@@ -22,24 +23,26 @@ class CurriculumController extends Controller
 
         // Default nested tree structure required by frontend:
         // { prodiName, semesters: [ { semester, courses: [ { courseName, menus: [ { id, menuName, ingredients } ] } ] } ] }
-        $groupedByProdi = $curriculums->groupBy('prodi');
+        // Setiap prodi selalu dikirim dengan Semester 1-8 (baris "penanda" tanpa course/menu tidak ditampilkan sebagai menu).
         $tree = [];
+        foreach ($curriculums->groupBy('prodi') as $prodiName => $prodiItems) {
+            $semNums = $prodiItems->pluck('semester')->map(fn ($n) => (int)$n)
+                ->merge(range(1, 8))->unique()->sort()->values();
 
-        foreach ($groupedByProdi as $prodiName => $prodiItems) {
             $semesters = [];
-            $groupedBySem = $prodiItems->groupBy('semester');
-
-            foreach ($groupedBySem as $semNum => $semItems) {
+            foreach ($semNums as $semNum) {
                 $courses = [];
-                $groupedByCourse = $semItems->groupBy('course');
-
-                foreach ($groupedByCourse as $courseName => $courseItems) {
+                $semItems = $prodiItems->filter(fn ($i) => (int)$i->semester === $semNum && !empty($i->course));
+                foreach ($semItems->groupBy('course') as $courseName => $courseItems) {
                     $menus = [];
                     foreach ($courseItems as $item) {
+                        if (empty($item->menu_name)) {
+                            continue;
+                        }
                         $menus[] = [
                             'id' => $item->id,
                             'menuName' => $item->menu_name,
-                            'ingredients' => $item->ingredients,
+                            'ingredients' => $item->ingredients ?? [],
                         ];
                     }
                     $courses[] = [
@@ -47,9 +50,8 @@ class CurriculumController extends Controller
                         'menus' => $menus,
                     ];
                 }
-
                 $semesters[] = [
-                    'semester' => (int)$semNum,
+                    'semester' => $semNum,
                     'courses' => $courses,
                 ];
             }
@@ -96,5 +98,86 @@ class CurriculumController extends Controller
             'message' => 'Resep kurikulum berhasil ditambahkan.',
             'data' => $curriculum,
         ], 201);
+    }
+
+    /**
+     * PUT /api/curriculums/sync
+     * Menyimpan seluruh struktur Prodi → Semester → Mata Kuliah → Menu dari halaman Master.
+     * Baris yang sudah ada dipertahankan (ID tidak berubah), baris baru ditambahkan,
+     * dan baris yang sudah dihapus di layar ikut dihapus dari database.
+     */
+    public function sync(Request $request)
+    {
+        $user = $request->user();
+        if (!$user || (!$user->isKaprodi() && !$user->isSuperAdmin())) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Hanya Super Admin dan Kaprodi yang berhak mengubah kurikulum dan resep praktik.',
+            ], 403);
+        }
+
+        $request->validate([
+            'tree' => 'present|array',
+            'tree.*.prodiName' => 'required|string|max:255',
+            'tree.*.semesters' => 'array',
+            'tree.*.semesters.*.semester' => 'required|integer|min:1|max:14',
+            'tree.*.semesters.*.courses' => 'array',
+            'tree.*.semesters.*.courses.*.courseName' => 'required|string|max:255',
+            'tree.*.semesters.*.courses.*.menus' => 'array',
+            'tree.*.semesters.*.courses.*.menus.*.menuName' => 'required|string|max:255',
+            'tree.*.semesters.*.courses.*.menus.*.ingredients' => 'array',
+        ]);
+
+        // Ratakan pohon menjadi baris unik (prodi, semester, course, menu_name)
+        $rows = [];
+        foreach ($request->input('tree', []) as $prodi) {
+            $prodiName = trim($prodi['prodiName']);
+            $hasCourse = false;
+            foreach ($prodi['semesters'] ?? [] as $sem) {
+                foreach ($sem['courses'] ?? [] as $course) {
+                    $hasCourse = true;
+                    $courseName = trim($course['courseName']);
+                    $menus = $course['menus'] ?? [];
+                    if (empty($menus)) {
+                        $rows[] = [$prodiName, (int)$sem['semester'], $courseName, null, null];
+                    }
+                    foreach ($menus as $menu) {
+                        $rows[] = [$prodiName, (int)$sem['semester'], $courseName, trim($menu['menuName']), $menu['ingredients'] ?? []];
+                    }
+                }
+            }
+            if (!$hasCourse) {
+                $rows[] = [$prodiName, 1, null, null, null];
+            }
+        }
+
+        DB::transaction(function () use ($rows) {
+            $keepIds = [];
+            foreach ($rows as [$prodi, $semester, $course, $menu, $ingredients]) {
+                $existing = Curriculum::where('prodi', $prodi)
+                    ->where('semester', $semester)
+                    ->where(fn ($q) => $course === null ? $q->whereNull('course') : $q->where('course', $course))
+                    ->where(fn ($q) => $menu === null ? $q->whereNull('menu_name') : $q->where('menu_name', $menu))
+                    ->whereNotIn('id', $keepIds)
+                    ->first();
+
+                if ($existing) {
+                    $existing->ingredients = $ingredients;
+                    $existing->save();
+                    $keepIds[] = $existing->id;
+                } else {
+                    $keepIds[] = Curriculum::create([
+                        'prodi' => $prodi,
+                        'semester' => $semester,
+                        'course' => $course,
+                        'menu_name' => $menu,
+                        'ingredients' => $ingredients,
+                    ])->id;
+                }
+            }
+            Curriculum::whereNotIn('id', $keepIds)->delete();
+        });
+
+        return $this->index(new Request());
     }
 }

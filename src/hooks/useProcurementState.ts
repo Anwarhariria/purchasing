@@ -30,7 +30,7 @@ interface RawCurriculumItem {
   ingredients?: RecipeIngredient[];
 }
 
-export function transformCurriculumData(raw: unknown): StudyProgramData[] {
+function transformCurriculumData(raw: unknown): StudyProgramData[] {
   if (!Array.isArray(raw) || raw.length === 0) return [];
   const items = raw as RawCurriculumItem[];
 
@@ -43,7 +43,7 @@ export function transformCurriculumData(raw: unknown): StudyProgramData[] {
   const prodiMap = new Map<string, Map<number, Map<string, MenuItemRecipe[]>>>();
 
   for (const item of items) {
-    const prodi = String(item.prodi || "D3 Perhotelan");
+    const prodi = String(item.prodi || "");
     const sem = Number(item.semester) || 1;
     const course = String(item.course || "Praktikum");
     const menu: MenuItemRecipe = {
@@ -274,6 +274,12 @@ export function useProcurementState(notify: (msg: string) => void, isLoggedIn: b
     updatedDetails: RequestDetail[],
     currentRole: Role,
   ): Promise<boolean> {
+    // Qty kosong / 0 tidak boleh disimpan
+    const invalid = updatedDetails.find((d) => !d.qty || Number(d.qty) <= 0);
+    if (invalid) {
+      toast.error(`Jumlah (Qty) "${invalid.name}" masih kosong atau 0. Isi dengan angka lebih dari 0.`);
+      return false;
+    }
     try {
       const { totalPrice: updatedPrice, totalQty: updatedTotalQty } =
         calculateRequestTotals(updatedDetails);
@@ -294,16 +300,23 @@ export function useProcurementState(notify: (msg: string) => void, isLoggedIn: b
   }
 
   function handleQuickAdjustStock(name: string, delta: number, label: string) {
-    setLabStock((prev) => {
-      const current = prev[name];
-      if (!current) return prev;
-      const newStock = Math.max(0, Number((current.stock + delta).toFixed(2)));
-      return {
-        ...prev,
-        [name]: { ...current, stock: newStock },
-      };
-    });
-    notify(`Stok "${name}" diperbarui: ${delta > 0 ? `+${delta}` : delta} (${label}).`);
+    const current = labStock[name];
+    if (!current) return;
+    const newStock = Math.max(0, Number((current.stock + delta).toFixed(2)));
+    setLabStock((prev) => ({ ...prev, [name]: { ...current, stock: newStock } }));
+
+    if (!SpakeApi.hasToken() || !current.id) {
+      notify(`Stok "${name}" diperbarui: ${delta > 0 ? `+${delta}` : delta} (${label}).`);
+      return;
+    }
+    SpakeApi.updateStock(current.id, { stock: newStock })
+      .then(() => {
+        notify(`Stok "${name}" diperbarui: ${delta > 0 ? `+${delta}` : delta} (${label}).`);
+      })
+      .catch((err: unknown) => {
+        setLabStock((prev) => ({ ...prev, [name]: current }));
+        toast.error(err instanceof Error ? err.message : "Gagal memperbarui stok di server.");
+      });
   }
 
   return {

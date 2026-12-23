@@ -1,7 +1,9 @@
+import { toast } from "sonner";
 import React, { useState } from "react";
 import { Check, Plus, AlertCircle, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { money } from "@/lib/utils";
+import { QtyInput } from "@/components/common/QtyInput";
 import type { RequestItem, RequestDetail } from "@/types/procurement";
 
 interface RequestItemsTableProps {
@@ -10,6 +12,12 @@ interface RequestItemsTableProps {
   editableDetails: RequestDetail[];
   setEditableDetails: React.Dispatch<React.SetStateAction<RequestDetail[]>>;
   handleSaveQtyChanges: (id: string, details: RequestDetail[]) => Promise<boolean>;
+}
+
+// Jumlah final setelah keputusan faktor f Keuangan (Alur B); null bila belum ada keputusan
+function qtyFinalOf(d: { qtyFinal?: number | null; qty_final?: number | null }): number | null {
+  const v = d.qtyFinal ?? d.qty_final;
+  return v === undefined || v === null ? null : Number(v);
 }
 
 export const RequestItemsTable: React.FC<RequestItemsTableProps> = ({
@@ -30,6 +38,10 @@ export const RequestItemsTable: React.FC<RequestItemsTableProps> = ({
 
   function handleAddItem() {
     if (!newItemName.trim()) return;
+    if (!newItemQty || newItemQty <= 0) {
+      toast.error("Jumlah (Qty) bahan baru harus lebih dari 0.");
+      return;
+    }
     const item: RequestDetail = {
       id: `D-koor-${Date.now()}`,
       name: newItemName.trim(),
@@ -118,12 +130,9 @@ export const RequestItemsTable: React.FC<RequestItemsTableProps> = ({
                 Qty & Satuan:
               </label>
               <div className="flex gap-1">
-                <input
-                  type="number"
-                  min="0.1"
-                  step="any"
+                <QtyInput
                   value={newItemQty}
-                  onChange={(e) => setNewItemQty(Number(e.target.value) || 1)}
+                  onValueChange={setNewItemQty}
                   className="w-16 rounded border border-input bg-card px-2 py-1 text-xs text-right"
                 />
                 <input
@@ -140,7 +149,7 @@ export const RequestItemsTable: React.FC<RequestItemsTableProps> = ({
               </label>
               <input
                 type="number"
-                value={newItemPrice}
+                value={newItemPrice || ""}
                 onChange={(e) => setNewItemPrice(Number(e.target.value) || 0)}
                 className="w-full rounded border border-input bg-card px-2.5 py-1 text-xs text-right"
               />
@@ -220,13 +229,9 @@ export const RequestItemsTable: React.FC<RequestItemsTableProps> = ({
               <div className="flex items-center gap-1.5">
                 <span className="font-semibold text-foreground">Kuantitas:</span>
                 {canEditQtyOnly ? (
-                  <input
-                    type="number"
-                    min="0.1"
-                    step="any"
+                  <QtyInput
                     value={d.qty}
-                    onChange={(e) => {
-                      const val = Number(e.target.value) || 0;
+                    onValueChange={(val) => {
                       setEditableDetails((prev) =>
                         prev.map((item, idx) => (idx === i ? { ...item, qty: val } : item)),
                       );
@@ -236,6 +241,11 @@ export const RequestItemsTable: React.FC<RequestItemsTableProps> = ({
                 ) : (
                   <span className="font-black text-foreground">
                     {d.qty} {d.unit}
+                    {qtyFinalOf(d) !== null && qtyFinalOf(d) !== d.qty && (
+                      <span className="ml-1 text-[10px] font-semibold text-primary">
+                        → final {qtyFinalOf(d)} {d.unit}
+                      </span>
+                    )}
                   </span>
                 )}
               </div>
@@ -324,13 +334,9 @@ export const RequestItemsTable: React.FC<RequestItemsTableProps> = ({
                       </td>
                     )}
                     <td className="px-3 py-2 text-right">
-                      <input
-                        type="number"
-                        min="0.1"
-                        step="any"
+                      <QtyInput
                         value={d.qty}
-                        onChange={(e) => {
-                          const val = Number(e.target.value) || 0;
+                        onValueChange={(val) => {
                           setEditableDetails((prev) =>
                             prev.map((item, idx) => (idx === i ? { ...item, qty: val } : item)),
                           );
@@ -381,7 +387,14 @@ export const RequestItemsTable: React.FC<RequestItemsTableProps> = ({
                         )}
                       </td>
                     )}
-                    <td className="px-3 py-2 text-right font-bold">{d.qty}</td>
+                    <td className="px-3 py-2 text-right font-bold">
+                      {d.qty}
+                      {qtyFinalOf(d) !== null && qtyFinalOf(d) !== d.qty && (
+                        <div className="text-[10px] font-semibold text-primary whitespace-nowrap">
+                          Final (×f): {qtyFinalOf(d)}
+                        </div>
+                      )}
+                    </td>
                     <td className="px-3 py-2">{d.unit}</td>
                     <td className="px-3 py-2 text-right text-muted-foreground">{money(d.price)}</td>
                     <td className="px-3 py-2 text-right font-semibold">{money(d.price * d.qty)}</td>

@@ -107,7 +107,7 @@ export function renderErrorPage(): string {
         <a class="secondary" href="/">Kembali ke Beranda</a>
       </div>
       <div class="footer">
-        Universitas Asa Indonesia • D3 Perhotelan &copy; 2026
+        Universitas Asa Indonesia • Sistem Pengadaan Kampus &copy; 2026
       </div>
     </div>
   </body>

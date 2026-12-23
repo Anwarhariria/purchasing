@@ -2,15 +2,15 @@ import type {
   RequestItem,
   UserAccount,
   NotificationItem,
-  ProcurementActivityLog,
   ForecastModelInfo,
   AlurBPredictionResponse,
   KasbonPenyelesaian,
+  StudyProgramData,
 } from "@/types/procurement";
 
 const API_BASE_URL = (import.meta.env["VITE_API_URL"] as string) || "http://localhost:8000/api";
 
-export function getToken(): string | null {
+function getToken(): string | null {
   if (typeof window === "undefined" || typeof localStorage === "undefined") return null;
   try {
     return localStorage.getItem("spake_token");
@@ -19,7 +19,7 @@ export function getToken(): string | null {
   }
 }
 
-export function hasAuthToken(): boolean {
+function hasAuthToken(): boolean {
   return !!getToken();
 }
 
@@ -27,6 +27,8 @@ function setToken(token: string) {
   if (typeof window === "undefined" || typeof localStorage === "undefined") return;
   try {
     localStorage.setItem("spake_token", token);
+    // Dicatat agar sesi yang sudah melewati masa berlaku token (8 jam) tidak dipulihkan saat halaman dibuka lagi
+    localStorage.setItem("spake_login_at", String(Date.now()));
   } catch {
     // intentional ignore storage write error
   }
@@ -36,6 +38,7 @@ function removeToken() {
   if (typeof window === "undefined" || typeof localStorage === "undefined") return;
   try {
     localStorage.removeItem("spake_token");
+    localStorage.removeItem("spake_login_at");
   } catch {
     // intentional ignore storage write error
   }
@@ -97,11 +100,11 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   return data as unknown as T;
 }
 
+/** Sama dengan 'expiration' di backend/config/sanctum.php (480 menit). */
+export const SESSION_MAX_AGE_MS = 480 * 60 * 1000;
+
 export const SpakeApi = {
   // Auth Token helpers
-  getToken() {
-    return getToken();
-  },
   hasToken(): boolean {
     return hasAuthToken();
   },
@@ -116,11 +119,38 @@ export const SpakeApi = {
     return res;
   },
 
-  async me() {
-    return request<{ status: string; user: UserAccount }>("/auth/me");
+  async register(data: {
+    name: string;
+    email: string;
+    password: string;
+    role: string;
+    unit_id?: string | null;
+    department?: string | null;
+  }) {
+    return request<{ status: string; message: string; data: UserAccount }>("/register", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  },
+
+  async approveUser(id: string) {
+    return request<{ status: string; message: string; data: UserAccount }>(`/users/${id}/approve`, {
+      method: "POST",
+    });
+  },
+
+  async rejectUser(id: string) {
+    return request<{ status: string; message: string }>(`/users/${id}/reject`, {
+      method: "POST",
+    });
   },
 
   async logout() {
+    // Tanpa token tidak perlu memanggil server (menghindari respons 401 yang tidak perlu)
+    if (!hasAuthToken()) {
+      removeToken();
+      return;
+    }
     try {
       await request("/auth/logout", { method: "POST" });
     } catch {
@@ -132,12 +162,6 @@ export const SpakeApi = {
 
   async getUsers() {
     return request<{ status: string; data: UserAccount[] }>("/users");
-  },
-
-  async getUnits() {
-    return request<{ status: string; data: { id: string; nama: string; kode?: string }[] }>(
-      "/units",
-    );
   },
 
   async createUser(data: Partial<UserAccount>) {
@@ -154,6 +178,12 @@ export const SpakeApi = {
     });
   },
 
+  async toggleUserStatus(id: string) {
+    return request<{ status: string; message: string; data: UserAccount }>(`/users/${id}/toggle-status`, {
+      method: "POST",
+    });
+  },
+
   // Requests
   async getRequests(params?: { status?: string; prodi?: string }) {
     const query = new URLSearchParams();
@@ -161,10 +191,6 @@ export const SpakeApi = {
     if (params?.prodi) query.append("prodi", params.prodi);
     const qs = query.toString() ? `?${query.toString()}` : "";
     return request<{ status: string; data: RequestItem[] }>(`/requests${qs}`);
-  },
-
-  async getRequest(id: string) {
-    return request<{ status: string; data: RequestItem }>(`/requests/${id}`);
   },
 
   async createRequest(data: Partial<RequestItem>) {
@@ -249,31 +275,32 @@ export const SpakeApi = {
     });
   },
 
-  async getActivities(id: string) {
-    return request<{ status: string; data: ProcurementActivityLog[] }>(
-      `/requests/${id}/activities`,
-    );
+  // Stocks
+  async getStockMap() {
+    return request<{
+      status: string;
+      data: Record<string, { id?: string; stock: number; unit: string }>;
+    }>("/stocks/map");
   },
 
-  async deleteRequest(id: string) {
-    return request<{ status: string; message: string }>(`/requests/${id}`, {
-      method: "DELETE",
+  async createStock(data: { name: string; stock: number; unit: string }) {
+    return request<{ status: string; message: string; data: { id: string } }>("/stocks", {
+      method: "POST",
+      body: JSON.stringify(data),
     });
   },
 
-  async getKpis() {
-    return request<{ status: string; data: Record<string, unknown> }>("/requests/kpis");
+  async updateStock(id: string, data: { name?: string; stock?: number; unit?: string }) {
+    return request<{ status: string; message: string; data: { id: string } }>(`/stocks/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    });
   },
 
-  // Stocks
-  async getStocks() {
-    return request<{ status: string; data: Record<string, unknown>[] }>("/stocks");
-  },
-
-  async getStockMap() {
-    return request<{ status: string; data: Record<string, { stock: number; unit: string }> }>(
-      "/stocks/map",
-    );
+  async deleteStock(id: string) {
+    return request<{ status: string; message: string }>(`/stocks/${id}`, {
+      method: "DELETE",
+    });
   },
 
   // Notifications
@@ -288,10 +315,9 @@ export const SpakeApi = {
     });
   },
 
-  async markAllNotificationsRead(role?: string) {
+  async markAllNotificationsRead() {
     return request<{ status: string; message: string }>("/notifications/read-all", {
       method: "POST",
-      body: JSON.stringify({ role }),
     });
   },
 
@@ -299,6 +325,13 @@ export const SpakeApi = {
   async getCurriculums(format?: string) {
     const qs = format ? `?format=${format}` : "";
     return request<{ status: string; data: unknown }>(`/curriculums${qs}`);
+  },
+
+  async syncCurriculum(tree: StudyProgramData[]) {
+    return request<{ status: string; data: StudyProgramData[] }>("/curriculums/sync", {
+      method: "PUT",
+      body: JSON.stringify({ tree }),
+    });
   },
 
   // Keputusan Keuangan (Faktor f)

@@ -13,14 +13,15 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { SIKLUS_TAHAPAN, isPemohon, isKoordinator, isKeuangan } from "@/types/procurement";
+import { isPemohon, isKoordinator, isKeuangan } from "@/types/procurement";
 import { getPendingCarryOverFromRequests, money } from "@/lib/utils";
 import type { Role, Status, RequestItem, RequestDetail, User } from "@/types/procurement";
 import { RejectRequestModal } from "@/components/modals/RejectRequestModal";
 import { WhatsAppShareModal } from "@/components/modals/WhatsAppShareModal";
-import { exportBkkPdf, isBkkPrintable } from "@/lib/export/bkk-pdf-export";
+import { exportBkkPdf } from "@/lib/export/bkk-pdf-export";
 import { SpakeApi } from "@/lib/api-client";
 import { toast } from "sonner";
+import { ConfirmModal } from "@/components/modals/ConfirmModal";
 
 interface RequestWorkflowActionsProps {
   activeRequest: RequestItem;
@@ -89,6 +90,13 @@ export const RequestWorkflowActions: React.FC<RequestWorkflowActionsProps> = ({
 }) => {
   const [isRejectModalOpen, setIsRejectModalOpen] = useState(false);
   const [isWaModalOpen, setIsWaModalOpen] = useState(false);
+  const [confirmDecision, setConfirmDecision] = useState<{
+    title: string;
+    description: string;
+    confirmText?: string;
+    variant?: "primary" | "danger" | "success";
+    onConfirm: () => void;
+  } | null>(null);
 
   // State Keputusan Keuangan (Faktor f)
   const [faktorF, setFaktorF] = useState<number>(activeRequest.faktorF ?? 1);
@@ -104,6 +112,13 @@ export const RequestWorkflowActions: React.FC<RequestWorkflowActionsProps> = ({
   const [kodeCarryOvers, setKodeCarryOvers] = useState<string>("");
 
   const isAlurB = activeRequest.alur === "B";
+
+  useEffect(() => {
+    if (!isAlurB) {
+      setFaktorF(1);
+      setNominalTransfer(activeRequest.price || 0);
+    }
+  }, [isAlurB, activeRequest.price]);
 
   useEffect(() => {
     if (isAlurB || !activeRequest || activeRequest.status !== "DISETUJUI_KAPRODI") {
@@ -161,22 +176,7 @@ export const RequestWorkflowActions: React.FC<RequestWorkflowActionsProps> = ({
     }
   };
 
-  const handleSimpanKeputusanKeuangan = async () => {
-    if (!catatanKeuangan.trim()) {
-      setKeuanganError("Catatan keputusan Keuangan wajib diisi.");
-      return;
-    }
-    if (faktorF > 0 && (!nominalTransfer || nominalTransfer <= 0)) {
-      setKeuanganError("Nominal transfer wajib diisi untuk faktor f > 0.");
-      return;
-    }
-    if (faktorF > 0 && !buktiTransferFile && !activeRequest.buktiTransfer) {
-      setKeuanganError("Bukti transfer pencairan dana wajib diunggah (JPG/PNG/PDF, maks 5 MB).");
-      return;
-    }
-
-    setKeuanganError(null);
-
+  const executeKeputusanKeuangan = async () => {
     if (faktorF === 0) {
       try {
         await updateStatus(activeRequest.id, "DITOLAK_KEUANGAN", catatanKeuangan.trim(), {
@@ -231,6 +231,40 @@ export const RequestWorkflowActions: React.FC<RequestWorkflowActionsProps> = ({
     } catch (err: unknown) {
       setKeuanganError(err instanceof Error ? err.message : "Gagal menyimpan keputusan keuangan.");
     }
+  };
+
+  const handleSimpanKeputusanKeuangan = async () => {
+    if (!catatanKeuangan.trim()) {
+      setKeuanganError("Catatan keputusan Keuangan wajib diisi.");
+      return;
+    }
+    if (faktorF > 0 && (!nominalTransfer || nominalTransfer <= 0)) {
+      setKeuanganError("Nominal transfer wajib diisi untuk faktor f > 0.");
+      return;
+    }
+    if (faktorF > 0 && !buktiTransferFile && !activeRequest.buktiTransfer) {
+      setKeuanganError("Bukti transfer pencairan dana wajib diunggah (JPG/PNG/PDF, maks 5 MB).");
+      return;
+    }
+
+    setKeuanganError(null);
+
+    setConfirmDecision({
+      title: faktorF === 0 ? "Tolak Pengadaan (f = 0)?" : "Eksekusi Keputusan Keuangan & Pencairan?",
+      description:
+        faktorF === 0
+          ? `Apakah Anda yakin ingin menolak pengajuan [${activeRequest.id}] ini dengan faktor alokasi 0%?`
+          : `Apakah Anda yakin ingin mengeksekusi pencairan kas ${
+              !isAlurB
+                ? `sebesar ${money(nominalTransfer + carryOverAmount)}`
+                : `sebesar ${money(nominalTransfer)}`
+            } untuk pengajuan [${activeRequest.id}]?`,
+      confirmText: faktorF === 0 ? "Ya, Tolak Pengadaan" : "Ya, Eksekusi Pencairan",
+      variant: faktorF === 0 ? "danger" : "success",
+      onConfirm: async () => {
+        await executeKeputusanKeuangan();
+      },
+    });
   };
 
   const handleConfirmReject = (reason: string) => {
@@ -388,15 +422,22 @@ export const RequestWorkflowActions: React.FC<RequestWorkflowActionsProps> = ({
           </label>
           <div className="flex flex-wrap gap-2">
             <Button
-              onClick={async () => {
-                // Simpan qty dulu (status masih DIAJUKAN), baru ubah status
-                const ok = await handleSaveQtyChanges(activeRequest.id, editableDetails);
-                if (!ok) return;
-                await updateStatus(
-                  activeRequest.id,
-                  "DIVERIFIKASI_KOORD",
-                  decisionNote || "Standar bahan/kuantitas telah diverifikasi Koordinator.",
-                );
+              onClick={() => {
+                setConfirmDecision({
+                  title: "Verifikasi & Teruskan Pengajuan?",
+                  description: `Apakah Anda yakin ingin memverifikasi kuantitas bahan/barang dan meneruskan pengajuan [${activeRequest.id}] ke peninjau berikutnya?`,
+                  confirmText: "Ya, Verifikasi & Teruskan",
+                  variant: "primary",
+                  onConfirm: async () => {
+                    const ok = await handleSaveQtyChanges(activeRequest.id, editableDetails);
+                    if (!ok) return;
+                    await updateStatus(
+                      activeRequest.id,
+                      "DIVERIFIKASI_KOORD",
+                      decisionNote || "Standar bahan/kuantitas telah diverifikasi Koordinator.",
+                    );
+                  },
+                });
               }}
               className="gap-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs w-full sm:w-auto cursor-pointer"
             >
@@ -439,11 +480,19 @@ export const RequestWorkflowActions: React.FC<RequestWorkflowActionsProps> = ({
             <div className="flex flex-col sm:flex-row gap-2">
               <Button
                 onClick={() => {
-                  void updateStatus(
-                    activeRequest.id,
-                    "DISETUJUI_KAPRODI",
-                    decisionNote || "Disetujui Kaprodi. Diajukan pencairan dana ke Keuangan.",
-                  );
+                  setConfirmDecision({
+                    title: "Setujui Kurikulum Praktik?",
+                    description: `Apakah Anda yakin ingin menyetujui pengajuan praktikum [${activeRequest.id}] dan meneruskannya ke Bagian Keuangan?`,
+                    confirmText: "Ya, Setujui & Ajukan",
+                    variant: "primary",
+                    onConfirm: () => {
+                      void updateStatus(
+                        activeRequest.id,
+                        "DISETUJUI_KAPRODI",
+                        decisionNote || "Disetujui Kaprodi. Diajukan pencairan dana ke Keuangan.",
+                      );
+                    },
+                  });
                 }}
                 className="gap-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs w-full sm:w-auto cursor-pointer"
               >
@@ -467,15 +516,20 @@ export const RequestWorkflowActions: React.FC<RequestWorkflowActionsProps> = ({
             Pengajuan ini ditolak oleh Kaprodi dan dikembalikan untuk evaluasi/penyesuaian standar
             bahan oleh Koordinator.
           </p>
-          {(isKoordinator(role) || role === "Super Admin") && (
+          {isKoordinator(role) && (
             <Button
-              onClick={() =>
-                updateStatus(
+              onClick={async () => {
+                // Simpan penyesuaian rincian Koordinator dulu, baru kembalikan ke antrean
+                if (editableDetails.length > 0) {
+                  const ok = await handleSaveQtyChanges(activeRequest.id, editableDetails);
+                  if (!ok) return;
+                }
+                await updateStatus(
                   activeRequest.id,
                   "DIAJUKAN",
                   "Dikembalikan ke status DIAJUKAN oleh Koordinator untuk evaluasi kuantitas.",
-                )
-              }
+                );
+              }}
               className="gap-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs cursor-pointer"
             >
               <Check className="size-3.5" /> Masukkan Kembali ke Antrean Verifikasi (DIAJUKAN)
@@ -497,86 +551,99 @@ export const RequestWorkflowActions: React.FC<RequestWorkflowActionsProps> = ({
                   {!isAlurB ? "Alur A: Kitchen" : "Alur B: Logistik & ATK"})
                 </h4>
                 <p className="text-[11px] text-muted-foreground mt-0.5">
-                  Tentukan faktor alokasi f, periksa pratinjau kuantitas bahan/barang, tentukan
-                  nominal transfer, unggah bukti transfer, dan berikan catatan keputusan.
+                  {!isAlurB
+                    ? "Praktikum Kitchen: Seluruh bahan resep wajib dibeli lengkap 100% (tidak boleh ada yang kurang). Unggah bukti transfer/tanda terima untuk mencairkan kasbon."
+                    : "Tentukan faktor alokasi f, periksa pratinjau kuantitas bahan/barang, tentukan nominal transfer, unggah bukti transfer, dan berikan catatan keputusan."}
                 </p>
               </div>
 
-              {/* Pilihan Faktor f */}
-              <div>
-                <label className="block text-xs font-bold text-foreground mb-1.5">
-                  Faktor Alokasi (f):
-                </label>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {[
-                    { val: 1, label: "f = 1 (100%)", sub: "Alokasi Penuh" },
-                    { val: 0.5, label: "f = 0.5 (50%)", sub: "Alokasi Setengah" },
-                    { val: 0.25, label: "f = 0.25 (25%)", sub: "Alokasi Seperempat" },
-                    { val: 0, label: "f = 0 (0%)", sub: "Tolak Pengadaan" },
-                  ].map((opt) => (
-                    <button
-                      key={opt.val}
-                      type="button"
-                      onClick={() => handleFaktorFSelect(opt.val)}
-                      className={`flex flex-col items-start p-2.5 rounded-lg border text-left transition-all cursor-pointer ${
-                        faktorF === opt.val
-                          ? opt.val === 0
-                            ? "border-red-600 bg-red-50 text-red-900 dark:bg-red-950/40 dark:text-red-200 ring-2 ring-red-500/30"
-                            : "border-primary bg-primary/10 text-primary ring-2 ring-primary/30"
-                          : "border-border bg-card text-foreground hover:border-muted-foreground/40"
-                      }`}
-                    >
-                      <span className="text-xs font-black">{opt.label}</span>
-                      <span className="text-[10px] text-muted-foreground mt-0.5">{opt.sub}</span>
-                    </button>
-                  ))}
+              {/* Pilihan Faktor f (Hanya untuk Alur B. Kitchen selalu 100% penuh) */}
+              {isAlurB ? (
+                <div>
+                  <label className="block text-xs font-bold text-foreground mb-1.5">
+                    Faktor Alokasi (f):
+                  </label>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {[
+                      { val: 1, label: "f = 1 (100%)", sub: "Alokasi Penuh" },
+                      { val: 0.5, label: "f = 0.5 (50%)", sub: "Alokasi Setengah" },
+                      { val: 0.25, label: "f = 0.25 (25%)", sub: "Alokasi Seperempat" },
+                      { val: 0, label: "f = 0 (0%)", sub: "Tolak Pengadaan" },
+                    ].map((opt) => (
+                      <button
+                        key={opt.val}
+                        type="button"
+                        onClick={() => handleFaktorFSelect(opt.val)}
+                        className={`flex flex-col items-start p-2.5 rounded-lg border text-left transition-all cursor-pointer ${
+                          faktorF === opt.val
+                            ? opt.val === 0
+                              ? "border-red-600 bg-red-50 text-red-900 dark:bg-red-950/40 dark:text-red-200 ring-2 ring-red-500/30"
+                              : "border-primary bg-primary/10 text-primary ring-2 ring-primary/30"
+                            : "border-border bg-card text-foreground hover:border-muted-foreground/40"
+                        }`}
+                      >
+                        <span className="text-xs font-black">{opt.label}</span>
+                        <span className="text-[10px] text-muted-foreground mt-0.5">{opt.sub}</span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <div className="rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 p-3.5 text-xs space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-emerald-950 dark:text-emerald-100">
+                      Alokasi Bahan Kitchen:
+                    </span>
+                    <span className="rounded-full bg-emerald-600 text-white font-extrabold text-[10px] px-2.5 py-0.5 shadow-xs">
+                      100% Pembelian Penuh
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-emerald-800/80 dark:text-emerald-300/80 leading-relaxed">
+                    Seluruh bahan praktikum dibeli lengkap 100% sesuai resep tanpa pengurangan porsi/kuantitas.
+                  </p>
+                </div>
+              )}
 
               {/* Nominal Transfer (Wajib untuk f > 0) */}
               {faktorF > 0 && (
                 <div>
-                  <label className="block text-xs font-bold text-foreground">
-                    Nominal Transfer / Pencairan Kas (Rp) <span className="text-red-500">*</span>:
-                    <input
-                      type="number"
-                      min={1}
-                      value={nominalTransfer || ""}
-                      onChange={(e) => setNominalTransfer(Number(e.target.value))}
-                      placeholder="Masukkan nominal transfer kas..."
-                      className="mt-1.5 w-full rounded-md border border-input bg-card p-2.5 text-xs outline-none focus:ring-2 focus:ring-primary/30 font-semibold"
-                    />
-                  </label>
-                  {!isAlurB && (
-                    <div className="mt-2 space-y-1.5">
-                      {carryOverAmount > 0 ? (
-                        <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 text-xs text-emerald-950 dark:border-emerald-900/50 dark:bg-emerald-950/20 dark:text-emerald-200 space-y-1.5">
-                          <div className="flex justify-between text-muted-foreground dark:text-emerald-300/80">
-                            <span>Alokasi Dana Praktik ({faktorF * 100}%):</span>
-                            <span className="font-semibold text-foreground dark:text-emerald-200">
-                              {money(nominalTransfer)}
-                            </span>
-                          </div>
-                          <div className="flex justify-between font-semibold text-rose-600 dark:text-rose-400">
+                  {isAlurB ? (
+                    <label className="block text-xs font-bold text-foreground">
+                      Nominal Transfer / Pencairan Kas (Rp):
+                      <input
+                        type="number"
+                        min={1}
+                        value={nominalTransfer || ""}
+                        onChange={(e) => setNominalTransfer(Number(e.target.value))}
+                        placeholder="Masukkan nominal transfer kas..."
+                        className="mt-1.5 w-full rounded-md border border-input bg-card p-2.5 text-xs outline-none focus:ring-2 focus:ring-primary/30 font-semibold"
+                      />
+                    </label>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 text-xs text-emerald-950 dark:border-emerald-900/50 dark:bg-emerald-950/20 dark:text-emerald-200 space-y-1.5">
+                        <div className="flex justify-between items-start gap-3 text-muted-foreground dark:text-emerald-300/80">
+                          <span>Estimasi Belanja Bahan Praktik (100%):</span>
+                          <span className="font-semibold text-foreground dark:text-emerald-200">
+                            {money(activeRequest.price)}
+                          </span>
+                        </div>
+                        {carryOverAmount > 0 && (
+                          <div className="flex justify-between items-start gap-3 font-semibold text-rose-600 dark:text-rose-400">
                             <span>
                               + Tombok Asdos Kasbon Lalu (Carry-Over
                               {kodeCarryOvers ? ` dari ${kodeCarryOvers}` : ""}):
                             </span>
-                            <span>+{money(carryOverAmount)}</span>
+                            <span className="shrink-0 whitespace-nowrap">+{money(carryOverAmount)}</span>
                           </div>
-                          <div className="flex justify-between border-t border-emerald-300/50 dark:border-emerald-800 pt-1.5 font-bold">
-                            <span>Total Transfer Kasbon (Dana Diterima):</span>
-                            <span className="font-black text-emerald-700 dark:text-emerald-300 text-sm">
-                              {money(nominalTransfer + carryOverAmount)}
-                            </span>
-                          </div>
+                        )}
+                        <div className="flex justify-between border-t border-emerald-300/50 dark:border-emerald-800 pt-1.5 font-bold">
+                          <span>Total Dana Kasbon Dicairkan:</span>
+                          <span className="font-black text-emerald-700 dark:text-emerald-300 text-sm">
+                            {money((nominalTransfer || activeRequest.price) + carryOverAmount)}
+                          </span>
                         </div>
-                      ) : (
-                        <p className="text-[11px] text-muted-foreground">
-                          Catatan Alur A: Jika ada carry-over tombok kasbon Asdos sebelumnya,
-                          backend akan otomatis mengakumulasikannya ke dana diterima.
-                        </p>
-                      )}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -586,7 +653,7 @@ export const RequestWorkflowActions: React.FC<RequestWorkflowActionsProps> = ({
               {faktorF > 0 && (
                 <div>
                   <label className="block text-xs font-bold text-foreground">
-                    Unggah Bukti Transfer / Slip Giro <span className="text-red-500">*</span>:
+                    Unggah Bukti Transfer / Slip Giro:
                     <input
                       type="file"
                       accept=".jpg,.jpeg,.png,.pdf"
@@ -613,7 +680,7 @@ export const RequestWorkflowActions: React.FC<RequestWorkflowActionsProps> = ({
               {/* Catatan Keputusan Keuangan (Wajib) */}
               <div>
                 <label className="block text-xs font-bold text-foreground">
-                  Catatan Keputusan Keuangan <span className="text-red-500">*</span>:
+                  Catatan Keputusan Keuangan:
                   <textarea
                     value={catatanKeuangan}
                     onChange={(e) => {
@@ -626,52 +693,54 @@ export const RequestWorkflowActions: React.FC<RequestWorkflowActionsProps> = ({
                 </label>
               </div>
 
-              {/* Pratinjau Qty x f per Item */}
-              <div>
-                <p className="text-xs font-bold text-foreground mb-1.5">
-                  Pratinjau Kuantitas per Item (qty &times; f):
-                </p>
-                <div className="overflow-x-auto rounded-lg border border-border bg-card">
-                  <table className="w-full text-left text-xs">
-                    <thead className="border-b border-border bg-muted/50 font-bold text-muted-foreground">
-                      <tr>
-                        <th className="px-2.5 py-1.5 w-8">#</th>
-                        <th className="px-2.5 py-1.5">Nama Barang / Bahan</th>
-                        <th className="px-2.5 py-1.5 text-right">Qty Usulan</th>
-                        <th className="px-2.5 py-1.5 text-center">Satuan</th>
-                        <th className="px-2.5 py-1.5 text-center">Faktor f</th>
-                        <th className="px-2.5 py-1.5 text-right">Qty Final</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
-                      {(editableDetails && editableDetails.length > 0
-                        ? editableDetails
-                        : activeRequest.details || []
-                      ).map((item, idx) => {
-                        const finalQty = calcPreviewQtyFinal(item.qty, faktorF, item.unit);
-                        return (
-                          <tr key={idx} className="hover:bg-muted/20">
-                            <td className="px-2.5 py-1.5 text-muted-foreground font-mono text-[11px]">
-                              {idx + 1}
-                            </td>
-                            <td className="px-2.5 py-1.5 font-medium">{item.name}</td>
-                            <td className="px-2.5 py-1.5 text-right font-mono">{item.qty}</td>
-                            <td className="px-2.5 py-1.5 text-center text-muted-foreground text-[11px]">
-                              {item.unit}
-                            </td>
-                            <td className="px-2.5 py-1.5 text-center font-mono text-[11px]">
-                              {faktorF}
-                            </td>
-                            <td className="px-2.5 py-1.5 text-right font-mono font-bold text-primary">
-                              {finalQty} {item.unit}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+              {/* Pratinjau Qty x f per Item (Hanya untuk Alur B yang disesuaikan parsial) */}
+              {isAlurB && faktorF < 1 && (
+                <div>
+                  <p className="text-xs font-bold text-foreground mb-1.5">
+                    Pratinjau Kuantitas per Item (qty &times; f):
+                  </p>
+                  <div className="overflow-x-auto rounded-lg border border-border bg-card">
+                    <table className="w-full text-left text-xs">
+                      <thead className="border-b border-border bg-muted/50 font-bold text-muted-foreground">
+                        <tr>
+                          <th className="px-2.5 py-1.5 w-8">#</th>
+                          <th className="px-2.5 py-1.5">Nama Barang / Bahan</th>
+                          <th className="px-2.5 py-1.5 text-right">Qty Usulan</th>
+                          <th className="px-2.5 py-1.5 text-center">Satuan</th>
+                          <th className="px-2.5 py-1.5 text-center">Faktor f</th>
+                          <th className="px-2.5 py-1.5 text-right">Qty Final</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {(editableDetails && editableDetails.length > 0
+                          ? editableDetails
+                          : activeRequest.details || []
+                        ).map((item, idx) => {
+                          const finalQty = calcPreviewQtyFinal(item.qty, faktorF, item.unit);
+                          return (
+                            <tr key={idx} className="hover:bg-muted/20">
+                              <td className="px-2.5 py-1.5 text-muted-foreground font-mono text-[11px]">
+                                {idx + 1}
+                              </td>
+                              <td className="px-2.5 py-1.5 font-medium">{item.name}</td>
+                              <td className="px-2.5 py-1.5 text-right font-mono">{item.qty}</td>
+                              <td className="px-2.5 py-1.5 text-center text-muted-foreground text-[11px]">
+                                {item.unit}
+                              </td>
+                              <td className="px-2.5 py-1.5 text-center font-mono text-[11px]">
+                                {faktorF}
+                              </td>
+                              <td className="px-2.5 py-1.5 text-right font-mono font-bold text-primary">
+                                {finalQty} {item.unit}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
-              </div>
+              )}
 
               {/* Error Message */}
               {keuanganError && (
@@ -689,7 +758,7 @@ export const RequestWorkflowActions: React.FC<RequestWorkflowActionsProps> = ({
                     (faktorF > 0 && !buktiTransferFile && !activeRequest.buktiTransfer)
                   }
                   onClick={handleSimpanKeputusanKeuangan}
-                  className={`gap-1.5 font-bold text-xs cursor-pointer ${
+                  className={`h-auto min-h-9 whitespace-normal py-2 text-left gap-1.5 font-bold text-xs cursor-pointer w-full sm:w-auto ${
                     faktorF === 0
                       ? "bg-red-600 hover:bg-red-700 text-white"
                       : "bg-emerald-600 hover:bg-emerald-700 text-white shadow-md disabled:opacity-50"
@@ -719,7 +788,7 @@ export const RequestWorkflowActions: React.FC<RequestWorkflowActionsProps> = ({
                       nominalTransfer,
                     })
                   }
-                  className="gap-1.5 border-emerald-600 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-500 dark:text-emerald-400 font-bold text-xs cursor-pointer"
+                  className="gap-1.5 border-emerald-600 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-500 dark:text-emerald-400 font-bold text-xs cursor-pointer w-full sm:w-auto"
                   title="Cetak Bukti Kas Keluar (BKK) / Kuitansi Pencairan Dana Resmi"
                 >
                   <Printer className="size-3.5" /> Cetak BKK / Kuitansi
@@ -759,7 +828,7 @@ export const RequestWorkflowActions: React.FC<RequestWorkflowActionsProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-xs font-bold text-foreground mb-1">
-                        Total Riil Belanja (Rp) <span className="text-red-500">*</span>:
+                        Total Riil Belanja (Rp):
                       </label>
                       <input
                         type="number"
@@ -772,7 +841,7 @@ export const RequestWorkflowActions: React.FC<RequestWorkflowActionsProps> = ({
                     </div>
                     <div>
                       <label className="block text-xs font-bold text-foreground mb-1">
-                        Unggah Berkas Nota / Bon <span className="text-red-500">*</span>:
+                        Unggah Berkas Nota / Bon:
                       </label>
                       <input
                         type="file"
@@ -814,17 +883,6 @@ export const RequestWorkflowActions: React.FC<RequestWorkflowActionsProps> = ({
               )}
 
               <div className="flex flex-wrap gap-2">
-                {isBkkPrintable(activeRequest.status) && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => exportBkkPdf(activeRequest)}
-                    className="gap-1.5 border-emerald-600 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-500 dark:text-emerald-300 font-bold text-xs cursor-pointer"
-                    title="Cetak Bukti Kas Keluar (BKK) / Kuitansi Pencairan Dana Resmi"
-                  >
-                    <Printer className="size-3.5" /> Cetak Bukti Kas Keluar (BKK)
-                  </Button>
-                )}
                 {/* Alur B: BARANG_DITERIMA -> SELESAI (Hanya aktif jika SPJ sudah tersimpan) */}
                 {isAlurB && activeRequest.status === "BARANG_DITERIMA" && (
                   <Button
@@ -873,8 +931,7 @@ export const RequestWorkflowActions: React.FC<RequestWorkflowActionsProps> = ({
                     Asdos mengembalikan sisa dana kasbon sebesar {money(Math.abs(diff))}.
                   </p>
                   <label className="block text-xs font-bold text-foreground">
-                    Unggah Bukti Setor Sisa Dana (JPG/PNG/PDF ≤ 5 MB){" "}
-                    <span className="text-red-500">*</span>:
+                    Unggah Bukti Setor Sisa Dana (JPG/PNG/PDF ≤ 5 MB):
                     <input
                       type="file"
                       accept=".jpg,.jpeg,.png,.pdf"
@@ -930,31 +987,10 @@ export const RequestWorkflowActions: React.FC<RequestWorkflowActionsProps> = ({
                     ? "Memproses Penyelesaian..."
                     : "Verifikasi Laporan Belanja & Tutup Selesai"}
                 </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => exportBkkPdf(activeRequest)}
-                  className="gap-1.5 border-emerald-600 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-500 dark:text-emerald-400 font-bold text-xs"
-                  title="Cetak Bukti Kas Keluar (BKK) / Kuitansi Pencairan Dana Resmi"
-                >
-                  <Printer className="size-3.5" /> Cetak BKK
-                </Button>
               </div>
             </div>
           )}
 
-          {activeRequest.status === "SELESAI" && (
-            <div className="space-y-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => exportBkkPdf(activeRequest)}
-                className="gap-1.5 border-emerald-600 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-500 dark:text-emerald-300 font-bold text-xs cursor-pointer"
-                title="Cetak Bukti Kas Keluar (BKK) / Kuitansi Pencairan Dana Resmi"
-              >
-                <Printer className="size-3.5" /> Cetak Arsip BKK Resmi
-              </Button>
-            </div>
-          )}
         </div>
       )}
 
@@ -1030,13 +1066,18 @@ export const RequestWorkflowActions: React.FC<RequestWorkflowActionsProps> = ({
                   </p>
                 </div>
                 <Button
-                  onClick={() =>
-                    updateStatus(
+                  onClick={async () => {
+                    // Simpan revisi rincian dulu (status masih DITOLAK_*), baru ajukan ulang
+                    if (editableDetails.length > 0) {
+                      const ok = await handleSaveQtyChanges(activeRequest.id, editableDetails);
+                      if (!ok) return;
+                    }
+                    await updateStatus(
                       activeRequest.id,
                       "DIAJUKAN",
                       "Pengajuan diajukan ulang oleh pemohon setelah revisi.",
-                    )
-                  }
+                    );
+                  }}
                   className="gap-1.5 bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs cursor-pointer"
                 >
                   <Send className="size-3.5" /> Ajukan Ulang Pengajuan
@@ -1046,26 +1087,30 @@ export const RequestWorkflowActions: React.FC<RequestWorkflowActionsProps> = ({
         </div>
       )}
 
-      {/* Actions for Super Admin */}
+      {/* Super Admin hanya memantau: backend menolak perubahan status oleh Super Admin (403) */}
       {role === "Super Admin" && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold text-muted-foreground mr-1">
-            Ubah Status Cepat:
-          </span>
-          {SIKLUS_TAHAPAN.map((s) => (
-            <Button
-              key={s}
-              variant="outline"
-              size="sm"
-              disabled={activeRequest.status === s}
-              onClick={() => updateStatus(activeRequest.id, s)}
-              className="h-7 text-[10px] font-bold"
-            >
-              {s}
-            </Button>
-          ))}
-        </div>
+        <p className="rounded-lg border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
+          Super Admin hanya dapat memantau pengajuan. Perubahan status dilakukan oleh peran yang
+          berwenang (Koordinator, Kaprodi, Keuangan, atau Pemohon).
+        </p>
       )}
+
+      {/* Confirmation Modal untuk Keputusan & Persetujuan Alur */}
+      <ConfirmModal
+        open={Boolean(confirmDecision)}
+        onOpenChange={(open) => !open && setConfirmDecision(null)}
+        title={confirmDecision?.title || "Konfirmasi Tindakan"}
+        description={confirmDecision?.description || ""}
+        confirmText={confirmDecision?.confirmText || "Ya, Lanjutkan"}
+        cancelText="Batal"
+        variant={confirmDecision?.variant || "primary"}
+        onConfirm={() => {
+          if (confirmDecision) {
+            confirmDecision.onConfirm();
+            setConfirmDecision(null);
+          }
+        }}
+      />
     </div>
   );
 };

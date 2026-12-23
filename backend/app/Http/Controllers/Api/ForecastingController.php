@@ -22,13 +22,17 @@ class ForecastingController extends Controller
 
     protected function getForecastToken(): string
     {
-        return config('services.forecast.token', 'spake-forecast-internal-secret-key-2026');
+        $token = config('services.forecast.token');
+        if (empty($token)) {
+            abort(500, 'FORECAST_INTERNAL_TOKEN belum diatur di .env');
+        }
+        return (string)$token;
     }
 
 
 
     /**
-     * Daftar 6 unit kerja resmi kampus sesuai SRS
+     * Daftar 7 unit kerja resmi kampus sesuai SRS
      */
     protected function getOfficialUnits(): array
     {
@@ -50,6 +54,7 @@ class ForecastingController extends Controller
             ['id' => 'SEKR-S1', 'unit_id' => 'SEKR-S1', 'name' => 'Sekretariat S1 Terapan Perhotelan', 'category' => 'Unit Kerja'],
             ['id' => 'SEKR-S2', 'unit_id' => 'SEKR-S2', 'name' => 'Sekretariat S2 Terapan Pariwisata', 'category' => 'Unit Kerja'],
             ['id' => 'SEKR-D3', 'unit_id' => 'SEKR-D3', 'name' => 'Sekretariat D3 Perhotelan', 'category' => 'Unit Kerja'],
+            ['id' => 'SEKR-D1', 'unit_id' => 'SEKR-D1', 'name' => 'Sekretariat D1 Perhotelan', 'category' => 'Unit Kerja'],
             ['id' => 'LSP', 'unit_id' => 'LSP', 'name' => 'Lembaga Sertifikasi Profesi', 'category' => 'Unit Kerja'],
         ];
     }
@@ -86,11 +91,11 @@ class ForecastingController extends Controller
                 'mape_snaive' => $active->mape_snaive,
                 'rolling_windows' => $active->rolling_origin_results ?? [],
                 'rolling_origin_results' => $active->rolling_origin_results ?? [],
-                'rolling_summary' => [
+                'rolling_summary' => array_merge([
                     'avg_mape_rf' => $active->mape_rf,
                     'avg_mape_ma3' => $active->mape_ma3,
                     'avg_mape_snaive' => $active->mape_snaive,
-                ],
+                ], $this->summarizeRollingWindows($active->rolling_origin_results ?? [])),
                 'training_samples' => $active->jumlah_data,
                 'total_records' => $active->jumlah_data,
                 'is_simulated_data' => (bool)$active->is_simulated,
@@ -468,9 +473,10 @@ class ForecastingController extends Controller
         $totalBiaya = 0;
         $totalQtyPrediksi = 0;
 
+        $token = $this->getForecastToken();
+
         try {
             $url = $this->getForecastServiceUrl();
-            $token = $this->getForecastToken();
 
             $response = Http::timeout(30)
                 ->withHeaders([
@@ -608,9 +614,10 @@ class ForecastingController extends Controller
             ], 422);
         }
 
+        $token = $this->getForecastToken();
+
         try {
             $url = $this->getForecastServiceUrl();
-            $token = $this->getForecastToken();
 
             $response = Http::timeout(180)
                 ->withHeaders([
@@ -705,5 +712,41 @@ class ForecastingController extends Controller
                 'error' => $e->getMessage(),
             ], 500);
         }
+    }
+
+    /**
+     * Hitung rata-rata dan simpangan baku (populasi, sama dengan numpy.std) MAPE serta rata-rata MAE
+     * dari hasil evaluasi rolling-origin yang tersimpan, agar ringkasan tampil di halaman Model Peramalan.
+     */
+    private function summarizeRollingWindows($windows): array
+    {
+        if (is_string($windows)) {
+            $windows = json_decode($windows, true);
+        }
+        $windows = is_array($windows) ? $windows : [];
+        $summary = [];
+        foreach (['rf', 'snaive', 'ma3'] as $m) {
+            $mapes = [];
+            $maes = [];
+            foreach ($windows as $w) {
+                if (is_array($w) && isset($w["mape_{$m}"]) && is_numeric($w["mape_{$m}"])) {
+                    $mapes[] = (float) $w["mape_{$m}"];
+                }
+                if (is_array($w) && isset($w["mae_{$m}"]) && is_numeric($w["mae_{$m}"])) {
+                    $maes[] = (float) $w["mae_{$m}"];
+                }
+            }
+            if (count($mapes) > 0) {
+                $mean = array_sum($mapes) / count($mapes);
+                $var = array_sum(array_map(fn ($x) => ($x - $mean) ** 2, $mapes)) / count($mapes);
+                $summary["mean_mape_{$m}"] = round($mean, 2);
+                $summary["std_mape_{$m}"] = round(sqrt($var), 2);
+            } else {
+                $summary["mean_mape_{$m}"] = null;
+                $summary["std_mape_{$m}"] = null;
+            }
+            $summary["mean_mae_{$m}"] = count($maes) > 0 ? round(array_sum($maes) / count($maes), 4) : null;
+        }
+        return $summary;
     }
 }

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState, useRef } from "react";
 import { Utensils, Package, Plus, Trash2, Check } from "lucide-react";
 import {
   Dialog,
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { money } from "@/lib/utils";
 import type { Ingredient } from "@/types/procurement";
+import { ConfirmModal } from "@/components/modals/ConfirmModal";
 
 interface MenuModalProps {
   open: boolean;
@@ -41,6 +42,20 @@ export const MenuModal: React.FC<MenuModalProps> = ({
   handleSaveMenu,
   notify,
 }) => {
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const isConfirmedRef = useRef(false);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!isConfirmedRef.current) {
+      setConfirmOpen(true);
+      return;
+    }
+    isConfirmedRef.current = false;
+    handleSaveMenu(e);
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="w-[calc(100vw-1.5rem)] sm:max-w-2xl rounded-xl border-border p-0 shadow-2xl">
@@ -63,9 +78,9 @@ export const MenuModal: React.FC<MenuModalProps> = ({
           </div>
         </DialogHeader>
 
-        <form onSubmit={handleSaveMenu} className="space-y-4 px-4 sm:px-6 py-4 sm:py-5">
+        <form ref={formRef} onSubmit={onSubmit} className="space-y-4 px-4 sm:px-6 py-4 sm:py-5">
           <label className="block text-xs font-bold text-foreground">
-            Nama Hidangan / Menu Masakan Praktik <span className="text-red-500">*</span>
+            Nama Hidangan / Menu Masakan Praktik
             <Input
               required
               value={menuFormName}
@@ -357,6 +372,25 @@ export const MenuModal: React.FC<MenuModalProps> = ({
           </div>
         </form>
       </DialogContent>
+
+      <ConfirmModal
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title={editingMenuName ? "Perbarui Menu & Resep Bahan?" : "Tambah Menu & Resep Baru?"}
+        description={
+          editingMenuName
+            ? `Apakah Anda yakin ingin memperbarui resep masakan untuk "${menuFormName}"? Perubahan komposisi bahan akan disimpan ke database.`
+            : `Apakah Anda yakin ingin menyimpan menu "${menuFormName}" pada mata kuliah ${kaprodiSelectedCourse}?`
+        }
+        confirmText={editingMenuName ? "Ya, Simpan Perubahan" : "Ya, Simpan Menu Baru"}
+        cancelText="Periksa Kembali"
+        variant="primary"
+        onConfirm={() => {
+          setConfirmOpen(false);
+          isConfirmedRef.current = true;
+          formRef.current?.requestSubmit();
+        }}
+      />
     </Dialog>
   );
 };

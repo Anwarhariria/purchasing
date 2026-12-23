@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef } from "react";
 import {
   Package,
   Plus,
@@ -23,9 +23,10 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { SpakeApi } from "@/lib/api-client";
+import { ConfirmModal } from "@/components/modals/ConfirmModal";
 import { money } from "@/lib/utils";
 
-export interface KatalogBarangData {
+interface KatalogBarangData {
   id: string;
   kode?: string | null;
   nama: string;
@@ -73,6 +74,10 @@ export function KatalogBarangView({ notify }: KatalogBarangViewProps) {
     item: KatalogBarangData;
     action: "deactivate" | "activate";
   } | null>(null);
+
+  const [confirmSaveOpen, setConfirmSaveOpen] = useState(false);
+  const isSaveConfirmedRef = useRef(false);
+  const formRef = useRef<HTMLFormElement>(null);
 
   // Fetch all items (both active and inactive for managers)
   const {
@@ -300,6 +305,12 @@ export function KatalogBarangView({ notify }: KatalogBarangViewProps) {
       return;
     }
 
+    if (!isSaveConfirmedRef.current) {
+      setConfirmSaveOpen(true);
+      return;
+    }
+    isSaveConfirmedRef.current = false;
+
     setFormErrors({});
     saveMutation.mutate({
       id: editingItem?.id,
@@ -419,27 +430,26 @@ export function KatalogBarangView({ notify }: KatalogBarangViewProps) {
           <>
             {/* Desktop Table View */}
             <div className="hidden md:block overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full min-w-[1150px] table-fixed text-left text-xs">
                 <thead className="bg-surface text-[10px] font-bold uppercase tracking-wider text-muted-foreground border-b border-border">
                   <tr>
-                    <th className="px-5 py-3">Kode / ID</th>
+                    <th className="px-5 py-3 w-32">Kode / ID</th>
                     <th className="px-5 py-3">Nama Barang &amp; Kategori</th>
-                    <th className="px-4 py-3">Satuan</th>
-                    <th className="px-4 py-3 text-right">Harga Acuan</th>
-                    <th className="px-4 py-3 text-center">Stok</th>
-                    <th className="px-4 py-3">Target Unit</th>
-                    <th className="px-4 py-3 text-center">Status</th>
-                    <th className="px-5 py-3 text-right">Aksi</th>
+                    <th className="px-4 py-3 w-20">Satuan</th>
+                    <th className="px-4 py-3 w-28 text-right">Harga Acuan</th>
+                    <th className="px-4 py-3 w-20 text-center">Stok</th>
+                    <th className="px-4 py-3 w-44">Target Unit</th>
+                    <th className="px-4 py-3 w-28 text-center">Status</th>
+                    <th className="px-5 py-3 w-[240px] text-right">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {filteredItems.map((item, idx) => (
+                  {filteredItems.map((item) => (
                     <tr
                       key={item.id}
                       className={`transition-colors hover:bg-surface/60 ${
                         !item.aktif ? "bg-muted/30 opacity-75" : ""
                       }`}
-                      style={{ animationDelay: `${idx * 20}ms` }}
                     >
                       <td className="px-5 py-3.5 font-mono text-xs font-extrabold text-foreground whitespace-nowrap">
                         <span className="text-blue-600 dark:text-blue-400">[{item.id}]</span>
@@ -480,8 +490,8 @@ export function KatalogBarangView({ notify }: KatalogBarangViewProps) {
                           </span>
                         )}
                       </td>
-                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-1.5">
+                      <td className="px-5 py-3.5 text-right">
+                        <div className="flex flex-wrap items-center justify-end gap-1.5">
                           <Button
                             variant="outline"
                             size="sm"
@@ -615,7 +625,7 @@ export function KatalogBarangView({ notify }: KatalogBarangViewProps) {
       {/* Form Dialog: Add or Edit */}
       <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
         <DialogContent className="max-h-[90vh] w-[95vw] sm:max-w-lg overflow-y-auto rounded-xl border-border p-0 shadow-2xl">
-          <form onSubmit={handleFormSubmit}>
+          <form ref={formRef} onSubmit={handleFormSubmit}>
             <DialogHeader className="border-b border-border bg-surface px-5 py-4 text-left">
               <DialogTitle className="text-base font-black text-foreground flex items-center gap-2">
                 <Package className="size-4 text-blue-600" />
@@ -631,7 +641,7 @@ export function KatalogBarangView({ notify }: KatalogBarangViewProps) {
               {/* Nama Barang */}
               <div>
                 <label className="text-[11px] font-bold text-foreground block mb-1">
-                  Nama Barang <span className="text-red-500">*</span>
+                  Nama Barang
                 </label>
                 <Input
                   type="text"
@@ -702,7 +712,7 @@ export function KatalogBarangView({ notify }: KatalogBarangViewProps) {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="text-[11px] font-bold text-foreground block mb-1">
-                    Satuan <span className="text-red-500">*</span>
+                    Satuan
                   </label>
                   <Input
                     type="text"
@@ -721,7 +731,7 @@ export function KatalogBarangView({ notify }: KatalogBarangViewProps) {
 
                 <div>
                   <label className="text-[11px] font-bold text-foreground block mb-1">
-                    Harga Acuan (Rp) <span className="text-red-500">*</span>
+                    Harga Acuan (Rp)
                   </label>
                   <Input
                     type="number"
@@ -918,6 +928,27 @@ export function KatalogBarangView({ notify }: KatalogBarangViewProps) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Confirmation Dialog: Save or Update Barang */}
+      <ConfirmModal
+        open={confirmSaveOpen}
+        onOpenChange={setConfirmSaveOpen}
+        title={editingItem ? "Perbarui Data Barang Katalog?" : "Simpan Barang Katalog Baru?"}
+        description={
+          editingItem
+            ? `Apakah Anda yakin ingin memperbarui data barang "${formData.nama}"? Perubahan harga acuan dan spesifikasi akan berlaku pada pengajuan baru.`
+            : `Apakah Anda yakin ingin menambahkan barang "${formData.nama}" ke katalog pengadaan?`
+        }
+        confirmText={editingItem ? "Ya, Simpan Perubahan" : "Ya, Tambahkan Barang"}
+        cancelText="Periksa Kembali"
+        variant="primary"
+        loading={saveMutation.isPending}
+        onConfirm={() => {
+          setConfirmSaveOpen(false);
+          isSaveConfirmedRef.current = true;
+          formRef.current?.requestSubmit();
+        }}
+      />
     </div>
   );
 }
